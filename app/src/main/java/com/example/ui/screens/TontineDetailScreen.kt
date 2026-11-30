@@ -95,6 +95,9 @@ fun TontineDetailScreen(
     onRejectMember: (memberId: String) -> Unit = {},
     onSetCoAdmin: (memberId: String?) -> Unit = {},
     onLaunchTontine: () -> Unit = {},
+    onTriggerTurn: (startDate: String?, endDate: String?) -> Unit = { _, _ -> },
+    onUpdatePeriod: (startDate: String, endDate: String) -> Unit = { _, _ -> },
+    onSendUnpaidReminders: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -104,6 +107,8 @@ fun TontineDetailScreen(
     var showInviteDialog by remember { mutableStateOf(false) }
     var showAddMemberDialog by remember { mutableStateOf(false) }
     var showAdminSettingsDialog by remember { mutableStateOf(false) }
+    var showTriggerTurnDialog by remember { mutableStateOf(false) }
+    var showModifyPeriodDialog by remember { mutableStateOf(false) }
     var showAddSlotDialog by remember { mutableStateOf(false) }
     var memberToDelete by remember { mutableStateOf<TontineMember?>(null) }
     var memberToReorder by remember { mutableStateOf<TontineMember?>(null) }
@@ -127,7 +132,9 @@ fun TontineDetailScreen(
     val clipboardManager = LocalClipboardManager.current
     val isMainAdmin = tontine.creatorId == currentUser.id
     val isCoAdmin = tontine.coAdminId == currentUser.id
-    val isAdmin = isMainAdmin || isCoAdmin
+    val isMemberAdmin = members.any { it.userId == currentUser.id && (it.role == MemberRole.ADMIN || it.role == MemberRole.CO_ADMIN) }
+    val isAdmin = isMainAdmin || isCoAdmin || isMemberAdmin
+    val nextBeneficiaryName = matrix.firstOrNull { it.isNextBeneficiary }?.member?.getPartDisplayName(members)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -589,7 +596,8 @@ fun TontineDetailScreen(
                     cycle = cycle,
                     currentUser = currentUser,
                     onValidateClick = onOpenReceiverValidation,
-                    pendingValidationCount = pendingValidationsCount
+                    pendingValidationCount = pendingValidationsCount,
+                    nextBeneficiaryName = if (tontine.isEffectivelyPending) null else nextBeneficiaryName
                 )
             }
 
@@ -609,7 +617,7 @@ fun TontineDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Default.CalendarMonth,
@@ -619,7 +627,7 @@ fun TontineDetailScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Réception : ${tontine.startDate} au ${tontine.endDate}",
+                                    text = "Période : ${tontine.startDate} au ${tontine.endDate}",
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -640,15 +648,158 @@ fun TontineDetailScreen(
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                modifier = Modifier.clickable { showAdminSettingsDialog = true }
+                                modifier = Modifier.clickable { showModifyPeriodDialog = true }
                             ) {
                                 Text(
-                                    text = "Gérer",
+                                    text = "Modifier dates",
                                     color = MaterialTheme.colorScheme.primary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2b. Espace Administration (Accessible à tout moment : en attente, en cours ou entre deux tours)
+            if (isAdmin) {
+                item {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_control_panel_card"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Default.AdminPanelSettings,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Administration du groupe",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                Surface(
+                                    color = if (tontine.isEffectivelyPending) AmberGold.copy(alpha = 0.16f) else StatusValidatedGreen.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (tontine.isEffectivelyPending) "En attente" else "Active • Tour #${cycle?.cycleNumber ?: 1}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (tontine.isEffectivelyPending) AmberGold else StatusValidatedGreen,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { showTriggerTurnDialog = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("admin_trigger_turn_button")
+                                ) {
+                                    Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (tontine.isEffectivelyPending) "Déclencher Tour #1" else "Déclencher un tour",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = { showModifyPeriodDialog = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("admin_modify_period_button")
+                                ) {
+                                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Modifier période",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { onSendUnpaidReminders() },
+                                    enabled = !tontine.isEffectivelyPending,
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("admin_remind_unpaid_button")
+                                ) {
+                                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Relancer impayés",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = { showAdminSettingsDialog = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("admin_open_settings_button")
+                                ) {
+                                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Paramètres",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -765,7 +916,12 @@ fun TontineDetailScreen(
 
                     items(localOrderedMembers, key = { it.id }) { member ->
                         val index = localOrderedMembers.indexOfFirst { it.id == member.id }
-                        val isCurrentBeneficiary = cycle?.beneficiaryId == member.userId
+                        val isCurrentBeneficiary = if (cycle?.beneficiaryMemberId?.isNotBlank() == true) {
+                            member.id == cycle.beneficiaryMemberId
+                        } else {
+                            cycle?.beneficiaryId == member.id || (cycle?.beneficiaryId == member.userId && members.count { it.userId == member.userId } == 1)
+                        }
+                        val isNextBeneficiarySlot = !isPending && matrix.any { it.member.id == member.id && it.isNextBeneficiary }
                         val isPassed = (index + 1) < (cycle?.cycleNumber ?: 1)
                         val isLockedFromReordering = if (isPending) false else isPassed
                         val isBeingDragged = member.id == draggingMemberId
@@ -939,6 +1095,7 @@ fun TontineDetailScreen(
                                     color = when {
                                         isPassed -> StatusValidatedGreen.copy(alpha = 0.15f)
                                         isCurrentBeneficiary -> AmberGold.copy(alpha = 0.15f)
+                                        isNextBeneficiarySlot -> MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                         else -> MaterialTheme.colorScheme.surfaceVariant
                                     },
                                     shape = RoundedCornerShape(8.dp)
@@ -947,11 +1104,13 @@ fun TontineDetailScreen(
                                         text = when {
                                             isPassed -> "✓ Encaissé"
                                             isCurrentBeneficiary -> "🌟 En cours"
+                                            isNextBeneficiarySlot -> "⏭️ Suivant"
                                             else -> "À venir"
                                         },
                                         color = when {
                                             isPassed -> StatusValidatedGreen
                                             isCurrentBeneficiary -> AmberGold
+                                            isNextBeneficiarySlot -> MaterialTheme.colorScheme.primary
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant
                                         },
                                         fontSize = 10.sp,
@@ -1163,20 +1322,22 @@ fun TontineDetailScreen(
         var editFrequency by remember { mutableStateOf(tontine.frequency) }
         var editBeneficiaryExempt by remember { mutableStateOf(tontine.isBeneficiaryExempt) }
         var editAutoRotation by remember { mutableStateOf(tontine.autoRotation) }
-        var showDatePickerModal by remember { mutableStateOf(false) }
+        var pickingDateTarget by remember { mutableStateOf<String?>(null) } // "start" or "end"
 
-        val isPending = tontine.isEffectivelyPending
         val haptic = LocalHapticFeedback.current
 
-        if (showDatePickerModal) {
+        if (pickingDateTarget != null) {
             AppDatePickerModal(
                 onDateSelected = { formatted, _ ->
-                    editStartDate = formatted
-                    editEndDate = formatted
+                    if (pickingDateTarget == "start") {
+                        editStartDate = formatted
+                    } else {
+                        editEndDate = formatted
+                    }
                     HapticHelper.triggerLightClick(context, haptic)
                 },
-                onDismiss = { showDatePickerModal = false },
-                title = "Date de début / lancement"
+                onDismiss = { pickingDateTarget = null },
+                title = if (pickingDateTarget == "start") "Date de début / lancement" else "Date de fin / échéance"
             )
         }
 
@@ -1218,13 +1379,24 @@ fun TontineDetailScreen(
                     }
                 }
 
-                // Nom
+                // Nom & Description
                 item {
                     OutlinedTextField(
                         value = editName,
                         onValueChange = { editName = it },
                         label = { Text("Nom de la tontine") },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                }
+
+                item {
+                    OutlinedTextField(
+                        value = editDescription,
+                        onValueChange = { editDescription = it },
+                        label = { Text("Description / Objet") },
+                        maxLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -1271,49 +1443,95 @@ fun TontineDetailScreen(
                     }
                 }
 
-                // Date de lancement (avec calendrier)
+                // Dates de début et de fin (indépendantes)
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showDatePickerModal = true
-                                HapticHelper.triggerLightClick(context, haptic)
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    pickingDateTarget = "start"
+                                    HapticHelper.triggerLightClick(context, haptic)
+                                }
                         ) {
-                            Icon(
-                                Icons.Default.CalendarMonth,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Date de début / lancement",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.CalendarMonth,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
                                 )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Date de début de la période",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = editStartDate.ifBlank { "Choisir une date" },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 Text(
-                                    text = editStartDate.ifBlank { "Choisir une date" },
-                                    fontSize = 14.sp,
+                                    text = "Modifier 📅",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Text(
-                                text = "Calendrier 📅",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    pickingDateTarget = "end"
+                                    HapticHelper.triggerLightClick(context, haptic)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Event,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Date de fin / échéance du tour",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = editEndDate.ifBlank { "Choisir une date" },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = "Modifier 📅",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -1358,7 +1576,7 @@ fun TontineDetailScreen(
                     }
                 }
 
-                // Tours automatiques (Feedback B.1)
+                // Tours automatiques (Modifiable à tout moment - Feedback 1)
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -1381,7 +1599,7 @@ fun TontineDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (isPending) "Attribution automatique de l'ordre à chaque cycle." else "Configurable uniquement avant le lancement de la tontine.",
+                                    text = if (editAutoRotation) "Rotation automatique de l'ordre au prochain cycle." else "Ordre de passage fixe (modifiable manuellement à tout moment).",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp
@@ -1390,12 +1608,9 @@ fun TontineDetailScreen(
                             Switch(
                                 checked = editAutoRotation,
                                 onCheckedChange = {
-                                    if (isPending) {
-                                        editAutoRotation = it
-                                        HapticHelper.triggerLightClick(context, haptic)
-                                    }
-                                },
-                                enabled = isPending
+                                    editAutoRotation = it
+                                    HapticHelper.triggerLightClick(context, haptic)
+                                }
                             )
                         }
                     }
@@ -2084,6 +2299,189 @@ fun TontineDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddSlotDialog = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+
+    // Trigger Turn Dialog (Feedback 3 & 4)
+    if (showTriggerTurnDialog) {
+        val defaultStart = remember(tontine.id) {
+            com.example.data.TontineDateHelper.formatTontineDate(System.currentTimeMillis())
+        }
+        val baseDue = cycle?.dueDate?.ifBlank { null } ?: tontine.endDate
+        val defaultEnd = remember(tontine.id, baseDue) {
+            if (tontine.isEffectivelyPending) {
+                com.example.data.TontineDateHelper.advanceDate(defaultStart, tontine.frequency)
+            } else {
+                com.example.data.TontineDateHelper.advanceDate(baseDue, tontine.frequency)
+            }
+        }
+        var turnStart by remember { mutableStateOf(defaultStart) }
+        var turnEnd by remember { mutableStateOf(defaultEnd) }
+        var pickTarget by remember { mutableStateOf<String?>(null) }
+
+        val activeSorted = members.filter { !it.isPendingApproval }.sortedBy { it.payoutOrder }
+        val previewReceiver = if (tontine.isEffectivelyPending) {
+            activeSorted.firstOrNull()?.getPartDisplayName(members) ?: "Premier membre"
+        } else {
+            nextBeneficiaryName ?: activeSorted.firstOrNull()?.getPartDisplayName(members) ?: "Bénéficiaire suivant"
+        }
+
+        if (pickTarget != null) {
+            AppDatePickerModal(
+                onDateSelected = { formatted, _ ->
+                    if (pickTarget == "start") turnStart = formatted else turnEnd = formatted
+                },
+                onDismiss = { pickTarget = null },
+                title = if (pickTarget == "start") "Début du tour" else "Échéance du tour"
+            )
+        }
+
+        AlertDialog(
+            onDismissRequest = { showTriggerTurnDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            icon = {
+                Icon(Icons.Default.Bolt, contentDescription = null, tint = AmberGold, modifier = Modifier.size(30.dp))
+            },
+            title = {
+                Text(
+                    text = if (tontine.isEffectivelyPending) "Déclencher le Tour #1" else "Déclencher le prochain tour",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (tontine.isEffectivelyPending) {
+                            "La tontine sera lancée immédiatement et placera $previewReceiver en exergue."
+                        } else {
+                            "Le tour actif sera clôturé et le système placera automatiquement $previewReceiver en exergue avec notification à tous les membres."
+                        },
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = AmberGold.copy(alpha = 0.14f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold)
+                    ) {
+                        Text(
+                            text = "🌟 Bénéficiaire en exergue : $previewReceiver",
+                            color = AmberGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.fillMaxWidth().padding(10.dp)
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { pickTarget = "start" },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Début : $turnStart", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = { pickTarget = "end" },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Échéance : $turnEnd", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showTriggerTurnDialog = false
+                        onTriggerTurn(turnStart, turnEnd)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("confirm_trigger_turn_button")
+                ) {
+                    Text("Déclencher & Notifier", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTriggerTurnDialog = false }) {
+                    Text("Annuler")
+                }
+            }
+        )
+    }
+
+    // Modify Contribution Period Dialog (Feedback 4)
+    if (showModifyPeriodDialog) {
+        var periodStart by remember(tontine.startDate) { mutableStateOf(tontine.startDate) }
+        var periodEnd by remember(tontine.endDate) { mutableStateOf(cycle?.dueDate?.ifBlank { null } ?: tontine.endDate) }
+        var pickTarget by remember { mutableStateOf<String?>(null) }
+
+        if (pickTarget != null) {
+            AppDatePickerModal(
+                onDateSelected = { formatted, _ ->
+                    if (pickTarget == "start") periodStart = formatted else periodEnd = formatted
+                },
+                onDismiss = { pickTarget = null },
+                title = if (pickTarget == "start") "Date de début de cotisation" else "Date limite de cotisation"
+            )
+        }
+
+        AlertDialog(
+            onDismissRequest = { showModifyPeriodDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            icon = {
+                Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+            },
+            title = {
+                Text("Modifier la période de cotisation", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Ajustez les dates du tour actif ou à venir. Tous les membres recevront une notification de mise à jour du calendrier.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = { pickTarget = "start" },
+                        modifier = Modifier.fillMaxWidth().testTag("period_start_picker_button"),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Date de début : $periodStart", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = { pickTarget = "end" },
+                        modifier = Modifier.fillMaxWidth().testTag("period_end_picker_button"),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Date de fin : $periodEnd", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showModifyPeriodDialog = false
+                        onUpdatePeriod(periodStart, periodEnd)
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("confirm_modify_period_button")
+                ) {
+                    Text("Enregistrer & Notifier", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showModifyPeriodDialog = false }) {
                     Text("Annuler")
                 }
             }

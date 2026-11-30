@@ -34,6 +34,7 @@ fun BeneficiaryHeader(
     currentUser: User,
     onValidateClick: () -> Unit,
     pendingValidationCount: Int,
+    nextBeneficiaryName: String? = null,
     modifier: Modifier = Modifier
 ) {
     if (cycle == null) return
@@ -189,6 +190,21 @@ fun BeneficiaryHeader(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
+                        if (!nextBeneficiaryName.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "⏭️ Prochain à recevoir : $nextBeneficiaryName",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
                     }
                 }
 

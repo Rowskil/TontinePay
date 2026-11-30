@@ -32,7 +32,10 @@ fun MatrixGrid(
 ) {
     val validatedCount = matrix.count { it.status == CotisationStatus.VALIDATED }
     val pendingCount = matrix.count { it.status == CotisationStatus.PENDING }
-    val unpaidCount = matrix.count { it.status == CotisationStatus.UNPAID }
+    val unpaidCount = matrix.count { it.status == CotisationStatus.UNPAID || it.status == CotisationStatus.LATE_UNPAID }
+    val allMembers = matrix.map { it.member }
+    val highlightedBeneficiary = matrix.firstOrNull { it.isCurrentBeneficiary || it.status == CotisationStatus.BENEFICIARY_EXEMPT }
+    val nextBeneficiary = matrix.firstOrNull { it.isNextBeneficiary }
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Section Title & Stats summary pills
@@ -70,12 +73,99 @@ fun MatrixGrid(
             }
         }
 
+        // Bénéficiaire mis en exergue dans la cotisation (Feedback 3)
+        if (!isPendingLaunch && highlightedBeneficiary != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            val receiverName = highlightedBeneficiary.member.getPartDisplayName(allMembers)
+            val isSelfReceiver = highlightedBeneficiary.member.userId == currentUser.id
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("highlighted_beneficiary_card"),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = AmberGold.copy(alpha = 0.14f)
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.5.dp, AmberGold)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(AmberGold),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = highlightedBeneficiary.member.fullName.take(2).uppercase(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 13.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = "🌟 À recevoir ce tour (En exergue)",
+                                    color = AmberGold,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (isSelfReceiver) "$receiverName (Vous)" else receiverName,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                        Surface(
+                            color = AmberGold.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "Rang #${highlightedBeneficiary.member.payoutOrder}",
+                                color = AmberGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    if (nextBeneficiary != null) {
+                        Text(
+                            text = "⏭️ Prochain à recevoir : ${nextBeneficiary.member.getPartDisplayName(allMembers)} (Rang #${nextBeneficiary.member.payoutOrder})",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         // Member Cotisation Cards
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             matrix.forEach { item ->
                 val isSelf = item.member.userId == currentUser.id
+                val isCurrentReceiver = item.isCurrentBeneficiary || item.status == CotisationStatus.BENEFICIARY_EXEMPT
 
                 Card(
                     modifier = Modifier
@@ -83,11 +173,18 @@ fun MatrixGrid(
                         .testTag("member_matrix_card_${item.member.id}"),
                     shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSelf) MaterialTheme.colorScheme.surfaceVariant
-                        else MaterialTheme.colorScheme.surface
+                        containerColor = when {
+                            isCurrentReceiver && !isPendingLaunch -> AmberGold.copy(alpha = 0.08f)
+                            isSelf -> MaterialTheme.colorScheme.surfaceVariant
+                            else -> MaterialTheme.colorScheme.surface
+                        }
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    border = if (isSelf) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+                    border = when {
+                        isCurrentReceiver && !isPendingLaunch -> androidx.compose.foundation.BorderStroke(1.5.dp, AmberGold)
+                        isSelf -> androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                        else -> null
+                    }
                 ) {
                     Row(
                         modifier = Modifier
@@ -106,24 +203,26 @@ fun MatrixGrid(
                                     .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        when (item.status) {
-                                            CotisationStatus.VALIDATED -> StatusValidatedGreen.copy(alpha = 0.15f)
-                                            CotisationStatus.PENDING -> StatusPendingYellow.copy(alpha = 0.15f)
-                                            CotisationStatus.UNPAID -> StatusUnpaidRed.copy(alpha = 0.15f)
-                                            CotisationStatus.LATE_UNPAID -> StatusUnpaidRed.copy(alpha = 0.25f)
-                                            CotisationStatus.BENEFICIARY_EXEMPT -> AmberGold.copy(alpha = 0.2f)
+                                        when {
+                                            isCurrentReceiver && !isPendingLaunch -> AmberGold.copy(alpha = 0.2f)
+                                            item.status == CotisationStatus.VALIDATED -> StatusValidatedGreen.copy(alpha = 0.15f)
+                                            item.status == CotisationStatus.PENDING -> StatusPendingYellow.copy(alpha = 0.15f)
+                                            item.status == CotisationStatus.UNPAID -> StatusUnpaidRed.copy(alpha = 0.15f)
+                                            item.status == CotisationStatus.LATE_UNPAID -> StatusUnpaidRed.copy(alpha = 0.25f)
+                                            else -> AmberGold.copy(alpha = 0.2f)
                                         }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = item.member.fullName.take(2).uppercase(),
-                                    color = when (item.status) {
-                                        CotisationStatus.VALIDATED -> StatusValidatedGreen
-                                        CotisationStatus.PENDING -> StatusPendingYellow
-                                        CotisationStatus.UNPAID -> StatusUnpaidRed
-                                        CotisationStatus.LATE_UNPAID -> StatusUnpaidRed
-                                        CotisationStatus.BENEFICIARY_EXEMPT -> AmberGold
+                                    color = when {
+                                        isCurrentReceiver && !isPendingLaunch -> AmberGold
+                                        item.status == CotisationStatus.VALIDATED -> StatusValidatedGreen
+                                        item.status == CotisationStatus.PENDING -> StatusPendingYellow
+                                        item.status == CotisationStatus.UNPAID -> StatusUnpaidRed
+                                        item.status == CotisationStatus.LATE_UNPAID -> StatusUnpaidRed
+                                        else -> AmberGold
                                     },
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp
@@ -133,7 +232,6 @@ fun MatrixGrid(
                             Spacer(modifier = Modifier.width(12.dp))
 
                             Column {
-                                val allMembers = matrix.map { it.member }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = item.member.getPartDisplayName(allMembers),
@@ -149,6 +247,35 @@ fun MatrixGrid(
                                         ) {
                                             Text(
                                                 text = "Moi",
+                                                color = MaterialTheme.colorScheme.primary,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    if (isCurrentReceiver && !isPendingLaunch && item.status != CotisationStatus.BENEFICIARY_EXEMPT) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Surface(
+                                            color = AmberGold.copy(alpha = 0.18f),
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "🌟 Receveur",
+                                                color = AmberGold,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    } else if (item.isNextBeneficiary && !isPendingLaunch) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                            shape = RoundedCornerShape(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "⏭️ Suivant",
                                                 color = MaterialTheme.colorScheme.primary,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,

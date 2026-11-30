@@ -525,6 +525,46 @@ class MainActivity : ComponentActivity() {
                                                      viewModel.launchTontine(t.id)
                                                      Toast.makeText(this@MainActivity, "Tontine '${t.name}' lancée avec succès !", Toast.LENGTH_SHORT).show()
                                                  }
+                                             },
+                                             onTriggerTurn = { startDate, endDate ->
+                                                 selectedTontine?.let { t ->
+                                                     viewModel.triggerNextTurn(
+                                                         tontineId = t.id,
+                                                         startDate = startDate,
+                                                         endDate = endDate,
+                                                         onSuccess = { newCycle ->
+                                                             Toast.makeText(
+                                                                 this@MainActivity,
+                                                                 "Tour #${newCycle.cycleNumber} déclenché ! Bénéficiaire : ${newCycle.beneficiaryName}",
+                                                                 Toast.LENGTH_LONG
+                                                             ).show()
+                                                         },
+                                                         onError = { err ->
+                                                             Toast.makeText(this@MainActivity, err, Toast.LENGTH_LONG).show()
+                                                         }
+                                                     )
+                                                 }
+                                             },
+                                             onUpdatePeriod = { startDate, endDate ->
+                                                 selectedTontine?.let { t ->
+                                                     viewModel.updateContributionPeriod(t.id, startDate, endDate)
+                                                     Toast.makeText(
+                                                         this@MainActivity,
+                                                         "Période mise à jour ($startDate au $endDate) et membres notifiés !",
+                                                         Toast.LENGTH_LONG
+                                                     ).show()
+                                                 }
+                                             },
+                                             onSendUnpaidReminders = {
+                                                 selectedTontine?.let { t ->
+                                                     val count = viewModel.sendTargetedUnpaidReminders(t.id)
+                                                     val msg = if (count > 0) {
+                                                         "Relance envoyée à $count part(s) n'ayant pas encore cotisé."
+                                                     } else {
+                                                         "Tous les membres ont déjà cotisé pour ce tour !"
+                                                     }
+                                                     Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+                                                 }
                                              }
                                          )
                                      } else {
@@ -617,6 +657,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (showDownloadConfigModal) {
+                                val targetVer = viewModel.latestServerVersion.collectAsStateWithLifecycle().value
                                 var inputUrl by remember(serverDownloadUrl) {
                                     mutableStateOf(if (serverDownloadUrl.contains("run.app")) "" else serverDownloadUrl)
                                 }
@@ -626,13 +667,13 @@ class MainActivity : ComponentActivity() {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            Text("Mise à jour APK (v1.6.0)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                            Text("Mise à jour APK ($targetVer)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }
                                     },
                                     text = {
                                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Text(
-                                                text = "Pour télécharger directement le fichier APK sur votre téléphone, renseignez l'URL directe du fichier APK (ex: GitHub Releases, Firebase Storage, Google Drive ou votre serveur).",
+                                                text = "Pour télécharger directement le fichier APK sur votre téléphone, renseignez l'URL directe du fichier APK (ex: GitHub Releases, Firebase Storage ou votre serveur).",
                                                 fontSize = 13.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -640,13 +681,13 @@ class MainActivity : ComponentActivity() {
                                                 value = inputUrl,
                                                 onValueChange = { inputUrl = it },
                                                 label = { Text("URL directe du fichier APK") },
-                                                placeholder = { Text("https://mon-serveur.com/TontinePay-v1.6.0.apk") },
+                                                placeholder = { Text("https://github.com/Rowskil/TontinePay/releases/download/$targetVer/TontinePay-$targetVer.apk") },
                                                 singleLine = true,
                                                 modifier = Modifier.fillMaxWidth(),
                                                 shape = RoundedCornerShape(12.dp)
                                             )
                                             Text(
-                                                text = "💡 Dans AI Studio : vous pouvez exporter l'APK depuis le menu Paramètres > 'Generate APK' puis l'héberger en ligne pour le partager.",
+                                                text = "💡 Les releases officielles sont publiées automatiquement sur GitHub Releases et synchronisées avec Firestore.",
                                                 fontSize = 11.sp,
                                                 color = MaterialTheme.colorScheme.primary
                                             )

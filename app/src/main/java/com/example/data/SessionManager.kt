@@ -74,14 +74,13 @@ class SessionManager(context: Context) {
     fun markNotificationDispatched(notifId: String) {
         val currentSet = prefs.getStringSet("dispatched_notif_ids", emptySet())?.toMutableSet() ?: mutableSetOf()
         currentSet.add(notifId)
-        // Keep set bounded to last 100 IDs to avoid unbounded growth
-        val bounded = if (currentSet.size > 100) currentSet.toList().takeLast(80).toSet() else currentSet
+        // Keep set bounded to last 400 IDs to avoid unbounded growth while retaining scheduled reminder keys
+        val bounded = if (currentSet.size > 400) currentSet.toList().takeLast(300).toSet() else currentSet
         prefs.edit().putStringSet("dispatched_notif_ids", bounded).apply()
     }
 
     fun getAppliedVersion(): String {
-        val defaultVer = "v${com.example.BuildConfig.VERSION_NAME}"
-        return prefs.getString("applied_app_version", defaultVer) ?: defaultVer
+        return "v${com.example.BuildConfig.VERSION_NAME}"
     }
 
     fun setAppliedVersion(version: String) {

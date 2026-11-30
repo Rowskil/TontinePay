@@ -30,13 +30,13 @@ class TontineRepository(
     val usersFlow: StateFlow<List<User>> = _users.asStateFlow()
 
     // App Update broadcast
-    private val _serverAppVersion = MutableStateFlow("v1.6.0")
+    private val _serverAppVersion = MutableStateFlow("v1.7.0")
     val serverAppVersion: StateFlow<String> = _serverAppVersion.asStateFlow()
 
-    private val _serverDownloadUrl = MutableStateFlow("https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.6.0.apk")
+    private val _serverDownloadUrl = MutableStateFlow("https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.7.0.apk")
     val serverDownloadUrl: StateFlow<String> = _serverDownloadUrl.asStateFlow()
 
-    private val _serverReleaseNotes = MutableStateFlow("Version 1.6.0 : Nouveau logo officiel TP épuré, mode tours automatiques, fréquence quotidienne, calendrier interactif, micro-animations tactiles.")
+    private val _serverReleaseNotes = MutableStateFlow("Version 1.7.0 : Administration continue à tout moment, rappels automatiques (mi-mois, J-7, J-1, cotisants en attente), mise en exergue du bénéficiaire et déclenchement manuel des tours.")
     val serverReleaseNotes: StateFlow<String> = _serverReleaseNotes.asStateFlow()
 
     // Current logged in user (null on clean first launch until onboarding account creation)
@@ -121,27 +121,45 @@ class TontineRepository(
         }
     }
 
-    private fun initFirestoreRealtimeListeners(fs: FirebaseFirestore) {
-        // Broadcast and synchronize latest version to system/app_update (Enables all older versions to detect v1.6.0)
-        val updatePayload = hashMapOf<String, Any>(
-            "latestVersion" to "v1.6.0",
-            "versionCode" to 160,
-            "releaseNotes" to "Version 1.6.0 : Nouveau logo officiel TP, tours automatiques, fréquence quotidienne, calendrier intégré et micro-animations tactiles.",
-            "downloadUrl" to "https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.6.0.apk",
-            "updatedAt" to System.currentTimeMillis()
-        )
-        fs.collection("system").document("app_update").set(updatePayload, SetOptions.merge())
+    private fun isNewerOrEqualVersion(candidate: String, existing: String): Boolean {
+        val cleanCand = candidate.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
+        val cleanExist = existing.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
+        for (i in 0 until maxOf(cleanCand.size, cleanExist.size)) {
+            val c = cleanCand.getOrElse(i) { 0 }
+            val e = cleanExist.getOrElse(i) { 0 }
+            if (c > e) return true
+            if (c < e) return false
+        }
+        return true
+    }
 
-        // Broadcast to general notifications collection so that all older versions (v1.2.5, v1.5.0) receive it
-        val updateNotifDoc = fs.collection("notifications").document("app_update_announcement_v1_6_0")
+    private fun initFirestoreRealtimeListeners(fs: FirebaseFirestore) {
+        // Synchronize v1.7.0 to system/app_update only if remote is older or absent (never downgrade a newer release)
+        val appUpdateRef = fs.collection("system").document("app_update")
+        appUpdateRef.get().addOnSuccessListener { docSnap ->
+            val remoteVer = docSnap.getString("latestVersion") ?: "v0.0.0"
+            if (!docSnap.exists() || isNewerOrEqualVersion("v1.7.0", remoteVer)) {
+                val updatePayload = hashMapOf<String, Any>(
+                    "latestVersion" to "v1.7.0",
+                    "versionCode" to 170,
+                    "releaseNotes" to "Version 1.7.0 : Administration continue à tout moment, rappels automatiques (mi-mois, J-7, J-1, cotisants en attente), mise en exergue du bénéficiaire et déclenchement manuel des tours.",
+                    "downloadUrl" to "https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.7.0.apk",
+                    "updatedAt" to System.currentTimeMillis()
+                )
+                appUpdateRef.set(updatePayload, SetOptions.merge())
+            }
+        }
+
+        // Broadcast to general notifications collection so that all older versions receive v1.7.0 alert
+        val updateNotifDoc = fs.collection("notifications").document("app_update_announcement_v1_7_0")
         updateNotifDoc.get().addOnSuccessListener { docSnap ->
             if (!docSnap.exists()) {
                 val notifData = hashMapOf<String, Any>(
                     "userId" to "ALL",
                     "tontineId" to "",
                     "type" to "SYSTEM",
-                    "title" to "🚀 Mise à jour v1.6.0 disponible",
-                    "message" to "La nouvelle version v1.6.0 de TontinePay est disponible avec le logo officiel modernisé, les tours automatiques et des animations tactiles fluides !",
+                    "title" to "🚀 Mise à jour v1.7.0 disponible",
+                    "message" to "La nouvelle version v1.7.0 de TontinePay est disponible : administration continue, rappels automatiques (mi-mois, J-7, J-1), mise en exergue du bénéficiaire et déclenchement manuel des tours !",
                     "timestamp" to System.currentTimeMillis(),
                     "isRead" to false
                 )
@@ -155,8 +173,8 @@ class TontineRepository(
                 return@addSnapshotListener
             }
             if (snapshot != null && snapshot.exists()) {
-                val ver = snapshot.getString("latestVersion") ?: "v1.6.0"
-                val url = snapshot.getString("downloadUrl") ?: "https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.6.0.apk"
+                val ver = snapshot.getString("latestVersion") ?: "v1.7.0"
+                val url = snapshot.getString("downloadUrl") ?: "https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.7.0.apk"
                 val notes = snapshot.getString("releaseNotes") ?: ""
                 _serverAppVersion.value = ver
                 _serverDownloadUrl.value = url
@@ -297,7 +315,23 @@ class TontineRepository(
                                     val roleStr = mDoc.getString("role") ?: "MEMBER"
                                     val role = try { MemberRole.valueOf(roleStr) } catch (e: Exception) { MemberRole.MEMBER }
                                     val order = mDoc.getLong("payoutOrder")?.toInt() ?: 1
-                                    TontineMember(mId, id, uId, fName, mPhone, role, order)
+                                    val avatarUrl = mDoc.getString("avatarUrl") ?: ""
+                                    val aliasLabel = mDoc.getString("aliasLabel") ?: ""
+                                    val isPendingApproval = mDoc.getBoolean("isPendingApproval") ?: false
+                                    val joinedAt = mDoc.getLong("joinedAt") ?: System.currentTimeMillis()
+                                    TontineMember(
+                                        id = mId,
+                                        tontineId = id,
+                                        userId = uId,
+                                        fullName = fName,
+                                        phoneNumber = mPhone,
+                                        role = role,
+                                        payoutOrder = order,
+                                        avatarUrl = avatarUrl,
+                                        aliasLabel = aliasLabel,
+                                        isPendingApproval = isPendingApproval,
+                                        joinedAt = joinedAt
+                                    )
                                 }.sortedBy { it.payoutOrder }
                                 _members.update { it + (id to memberList) }
                             }
@@ -354,9 +388,11 @@ class TontineRepository(
                     val id = doc.id
                     val cycleId = doc.getString("cycleId") ?: ""
                     val sId = doc.getString("senderId") ?: ""
+                    val sMemberId = doc.getString("senderMemberId") ?: ""
                     val sName = doc.getString("senderName") ?: ""
                     val sPhone = doc.getString("senderPhone") ?: ""
                     val rId = doc.getString("receiverId") ?: ""
+                    val rMemberId = doc.getString("receiverMemberId") ?: ""
                     val rName = doc.getString("receiverName") ?: ""
                     val rPhone = doc.getString("receiverPhone") ?: ""
                     val amount = doc.getDouble("amount") ?: 0.0
@@ -374,9 +410,11 @@ class TontineRepository(
                         id = id,
                         cycleId = cycleId,
                         senderId = sId,
+                        senderMemberId = sMemberId,
                         senderName = sName,
                         senderPhone = sPhone,
                         receiverId = rId,
+                        receiverMemberId = rMemberId,
                         receiverName = rName,
                         receiverPhone = rPhone,
                         amount = amount,
@@ -1087,26 +1125,31 @@ class TontineRepository(
                 val payingCount = payingMembers.size
                 val calculatedGain = tontine.contributionAmount * payingCount
                 val exemptExplanation = if (tontine.isBeneficiaryExempt) " (receveur exempté, $payingCount cotisants)" else " ($payingCount cotisants)"
-                val nextStartDate = tontine.nextTurnStartDate ?: tontine.endDate
+                val baseDueDate = currentCycle.dueDate.ifBlank { tontine.endDate }
+                val nextTurnEndDate = TontineDateHelper.advanceDate(baseDueDate, tontine.frequency)
+                val nextTurnStart = TontineDateHelper.formatTontineDate(System.currentTimeMillis())
 
                 if (nextBeneficiary != null) {
                     val nextBeneficiaryName = nextBeneficiary.getPartDisplayName(allMembers)
                     val notifTitle = "🎉 Tour ${currentCycle.cycleNumber} terminé avec succès !"
-                    val notifMsg = "Tous les membres ont cotisé ! La cagnotte nette de ${"%,.0f".format(calculatedGain).replace(',', ' ')} ${tontine.currency}$exemptExplanation a été validée pour ${currentCycle.beneficiaryName}. Le prochain tour commence le $nextStartDate avec pour bénéficiaire : $nextBeneficiaryName."
+                    val notifMsg = "Tous les membres ont cotisé ! La cagnotte nette de ${"%,.0f".format(calculatedGain).replace(',', ' ')} ${tontine.currency}$exemptExplanation a été validée pour ${currentCycle.beneficiaryName}. Le tour #${currentCycle.cycleNumber + 1} place désormais $nextBeneficiaryName en exergue (échéance : $nextTurnEndDate)."
 
-                    allMembers.forEach { m ->
+                    allMembers.distinctBy { it.userId }.forEach { m ->
+                        val personalTitle = if (m.userId == nextBeneficiary.userId) {
+                            "🌟 C'est votre tour ! (${tontine.name})"
+                        } else notifTitle
                         triggerNotification(
                             userId = m.userId,
                             type = NotificationType.PAYOUT_TURN,
-                            title = notifTitle,
+                            title = personalTitle,
                             message = notifMsg,
                             tontineId = tontineId
                         )
                     }
 
-                    // Advance cycle to next turn
+                    // Advance cycle to next turn and highlight next beneficiary
                     val nextCycleNum = currentCycle.cycleNumber + 1
-                    val nextCycleId = "cycle_${tontineId}_$nextCycleNum"
+                    val nextCycleId = "cycle_${tontineId}_c${tontine.totalCycles}_$nextCycleNum"
                     val nextPotExpected = tontine.contributionAmount * payingCount
                     val nextCycle = TontineCycle(
                         id = nextCycleId,
@@ -1116,7 +1159,7 @@ class TontineRepository(
                         beneficiaryMemberId = nextBeneficiary.id,
                         beneficiaryName = nextBeneficiaryName,
                         beneficiaryPhone = nextBeneficiary.phoneNumber,
-                        dueDate = nextStartDate,
+                        dueDate = nextTurnEndDate,
                         status = CycleStatus.ACTIVE,
                         potExpected = nextPotExpected,
                         potCollected = 0.0,
@@ -1128,17 +1171,54 @@ class TontineRepository(
                         val updated = existing.map { if (it.id == currentCycle.id) it.copy(status = CycleStatus.COMPLETED) else it } + nextCycle
                         map + (tontineId to updated)
                     }
+                    _tontines.update { list ->
+                        list.map {
+                            if (it.id == tontineId) it.copy(
+                                activeCycleNumber = nextCycleNum,
+                                startDate = nextTurnStart,
+                                endDate = nextTurnEndDate,
+                                nextTurnStartDate = nextTurnEndDate,
+                                nextTurnBeneficiaryName = nextBeneficiaryName
+                            ) else it
+                        }
+                    }
 
                     val actRound = ActivityItem(
                         id = "act_" + UUID.randomUUID().toString().take(8),
                         tontineId = tontineId,
                         type = ActivityType.CYCLE_STARTED,
-                        title = "Fin du Tour ${currentCycle.cycleNumber} • Prochain : $nextBeneficiaryName",
+                        title = "Fin du Tour ${currentCycle.cycleNumber} • Bénéficiaire suivant : $nextBeneficiaryName",
                         description = notifMsg,
                         timestamp = System.currentTimeMillis()
                     )
                     _activities.update { listOf(actRound) + it }
                     if (firestore != null) {
+                        firestore.collection("tontines").document(tontineId).collection("cycles").document(currentCycle.id)
+                            .update("status", CycleStatus.COMPLETED.name)
+                        val nextCycleMap = hashMapOf<String, Any>(
+                            "id" to nextCycle.id,
+                            "tontineId" to nextCycle.tontineId,
+                            "cycleNumber" to nextCycle.cycleNumber,
+                            "beneficiaryId" to nextCycle.beneficiaryId,
+                            "beneficiaryMemberId" to nextCycle.beneficiaryMemberId,
+                            "beneficiaryName" to nextCycle.beneficiaryName,
+                            "beneficiaryPhone" to nextCycle.beneficiaryPhone,
+                            "dueDate" to nextCycle.dueDate,
+                            "status" to nextCycle.status.name,
+                            "potExpected" to nextCycle.potExpected,
+                            "potCollected" to nextCycle.potCollected,
+                            "currency" to nextCycle.currency
+                        )
+                        firestore.collection("tontines").document(tontineId).collection("cycles").document(nextCycle.id).set(nextCycleMap)
+                        firestore.collection("tontines").document(tontineId).update(
+                            mapOf(
+                                "activeCycleNumber" to nextCycleNum,
+                                "startDate" to nextTurnStart,
+                                "endDate" to nextTurnEndDate,
+                                "nextTurnStartDate" to nextTurnEndDate,
+                                "nextTurnBeneficiaryName" to nextBeneficiaryName
+                            )
+                        )
                         val actRoundMap = hashMapOf<String, Any>(
                             "id" to actRound.id,
                             "tontineId" to tontineId,
@@ -1173,18 +1253,18 @@ class TontineRepository(
 
                     val firstBeneficiary = effectiveMembers.firstOrNull()
                     val firstBeneficiaryName = firstBeneficiary?.getPartDisplayName(allMembers) ?: "Bénéficiaire"
-                    val notifTitle = "🏆 Cycle ${tontine.totalCycles} terminé ! La boucle reprend"
+                    val notifTitle = "🏆 Cycle ${tontine.totalCycles} terminé ! Nouveau cycle"
                     val notifMsg = if (tontine.autoRotation) {
-                        "Tous les membres ont reçu leur cagnotte ! Le cycle ${tontine.totalCycles} est clôturé. Avec les tours automatiques, l'ordre a tourné pour le Cycle $newCycleIndex : Tour #1 avec pour bénéficiaire $firstBeneficiaryName."
+                        "Tous les membres ont reçu leur cagnotte ! Avec les tours automatiques, le Cycle $newCycleIndex démarre (Tour #1) avec $firstBeneficiaryName en exergue (échéance : $nextTurnEndDate)."
                     } else {
-                        "Tous les membres de la tontine '${tontine.name}' ont reçu leur cagnotte avec succès ! Le cycle ${tontine.totalCycles} est clôturé et la boucle reprend pour le Cycle $newCycleIndex : Tour #1 avec pour bénéficiaire $firstBeneficiaryName."
+                        "Tous les membres de '${tontine.name}' ont reçu leur cagnotte ! Le Cycle $newCycleIndex démarre (Tour #1) avec $firstBeneficiaryName en exergue (échéance : $nextTurnEndDate)."
                     }
 
-                    allMembers.forEach { m ->
+                    allMembers.distinctBy { it.userId }.forEach { m ->
                         triggerNotification(
                             userId = m.userId,
-                            type = NotificationType.SYSTEM,
-                            title = notifTitle,
+                            type = NotificationType.PAYOUT_TURN,
+                            title = if (m.userId == firstBeneficiary?.userId) "🌟 C'est votre tour ! (${tontine.name})" else notifTitle,
                             message = notifMsg,
                             tontineId = tontineId
                         )
@@ -1194,7 +1274,7 @@ class TontineRepository(
                         id = "act_" + UUID.randomUUID().toString().take(8),
                         tontineId = tontineId,
                         type = ActivityType.CYCLE_STARTED,
-                        title = "🏆 Fin du Cycle ${tontine.totalCycles} • Nouveau Cycle $newCycleIndex",
+                        title = "🏆 Fin du Cycle ${tontine.totalCycles} • Cycle $newCycleIndex : $firstBeneficiaryName",
                         description = notifMsg,
                         timestamp = System.currentTimeMillis()
                     )
@@ -1214,7 +1294,6 @@ class TontineRepository(
                     // Start Tour 1 of next cycle
                     if (firstBeneficiary != null) {
                         val nextCycleId = "cycle_${tontineId}_c${newCycleIndex}_1"
-                        val nextStartDate = tontine.nextTurnStartDate ?: tontine.endDate
                         val nextCycle = TontineCycle(
                             id = nextCycleId,
                             tontineId = tontineId,
@@ -1223,7 +1302,7 @@ class TontineRepository(
                             beneficiaryMemberId = firstBeneficiary.id,
                             beneficiaryName = firstBeneficiaryName,
                             beneficiaryPhone = firstBeneficiary.phoneNumber,
-                            dueDate = nextStartDate,
+                            dueDate = nextTurnEndDate,
                             status = CycleStatus.ACTIVE,
                             potExpected = tontine.contributionAmount * payingCount,
                             potCollected = 0.0,
@@ -1235,11 +1314,31 @@ class TontineRepository(
                             map + (tontineId to updated)
                         }
                         _tontines.update { list ->
-                            list.map { if (it.id == tontineId) it.copy(totalCycles = newCycleIndex, activeCycleNumber = newCycleIndex) else it }
+                            list.map {
+                                if (it.id == tontineId) it.copy(
+                                    totalCycles = newCycleIndex,
+                                    activeCycleNumber = 1,
+                                    startDate = nextTurnStart,
+                                    endDate = nextTurnEndDate,
+                                    nextTurnStartDate = nextTurnEndDate,
+                                    nextTurnBeneficiaryName = firstBeneficiaryName
+                                ) else it
+                            }
                         }
                         if (firestore != null) {
+                            firestore.collection("tontines").document(tontineId).collection("cycles").document(currentCycle.id)
+                                .update("status", CycleStatus.COMPLETED.name)
                             firestore.collection("tontines").document(tontineId)
-                                .update(mapOf("totalCycles" to newCycleIndex, "activeCycleNumber" to newCycleIndex))
+                                .update(
+                                    mapOf(
+                                        "totalCycles" to newCycleIndex,
+                                        "activeCycleNumber" to 1,
+                                        "startDate" to nextTurnStart,
+                                        "endDate" to nextTurnEndDate,
+                                        "nextTurnStartDate" to nextTurnEndDate,
+                                        "nextTurnBeneficiaryName" to firstBeneficiaryName
+                                    )
+                                )
                             val nextCycleMap = hashMapOf<String, Any>(
                                 "id" to nextCycle.id,
                                 "tontineId" to nextCycle.tontineId,
@@ -1397,6 +1496,8 @@ class TontineRepository(
             isBeneficiaryExempt = isBeneficiaryExempt,
             isPendingLaunch = isPendingLaunch,
             autoRotation = autoRotation,
+            nextTurnStartDate = endDate,
+            nextTurnBeneficiaryName = current.fullName,
             createdAt = System.currentTimeMillis()
         )
 
@@ -1422,6 +1523,7 @@ class TontineRepository(
             tontineId = newId,
             cycleNumber = 1,
             beneficiaryId = current.id,
+            beneficiaryMemberId = adminMember.id,
             beneficiaryName = current.fullName,
             beneficiaryPhone = current.phoneNumber,
             dueDate = endDate,
@@ -1460,6 +1562,8 @@ class TontineRepository(
                 "isBeneficiaryExempt" to isBeneficiaryExempt,
                 "isPendingLaunch" to isPendingLaunch,
                 "autoRotation" to autoRotation,
+                "nextTurnStartDate" to endDate,
+                "nextTurnBeneficiaryName" to current.fullName,
                 "createdAt" to newTontine.createdAt
             )
             firestore.collection("tontines").document(newId).set(tontineMap)
@@ -1480,6 +1584,7 @@ class TontineRepository(
                 "tontineId" to newId,
                 "cycleNumber" to 1,
                 "beneficiaryId" to current.id,
+                "beneficiaryMemberId" to adminMember.id,
                 "beneficiaryName" to current.fullName,
                 "beneficiaryPhone" to current.phoneNumber,
                 "dueDate" to endDate,
@@ -1504,7 +1609,7 @@ class TontineRepository(
         return newTontine
     }
 
-    // Admin updates tontine settings (Feedback B.1 & B.5)
+    // Admin updates tontine settings at any time (Feedback 1 & 4)
     fun updateTontineSettings(
         tontineId: String,
         name: String,
@@ -1530,16 +1635,17 @@ class TontineRepository(
                         currency = currency,
                         startDate = startDate,
                         endDate = endDate,
+                        nextTurnStartDate = endDate,
                         latePenaltyFee = latePenaltyFee,
                         isBeneficiaryExempt = isBeneficiaryExempt,
-                        autoRotation = if (it.isEffectivelyPending) autoRotation else it.autoRotation,
+                        autoRotation = autoRotation,
                         isPendingLaunch = isPendingLaunch
                     )
                 } else it
             }
         }
 
-        val memberCount = _members.value[tontineId]?.size ?: 1
+        val memberCount = (_members.value[tontineId] ?: emptyList()).count { !it.isPendingApproval }.coerceAtLeast(1)
         val payingCount = if (isBeneficiaryExempt) (memberCount - 1).coerceAtLeast(1) else memberCount.coerceAtLeast(1)
         val newPotTarget = amount * payingCount
         _cycles.update { map ->
@@ -1559,6 +1665,7 @@ class TontineRepository(
                 "currency" to currency,
                 "startDate" to startDate,
                 "endDate" to endDate,
+                "nextTurnStartDate" to endDate,
                 "latePenaltyFee" to latePenaltyFee,
                 "isBeneficiaryExempt" to isBeneficiaryExempt,
                 "autoRotation" to autoRotation,
@@ -1580,7 +1687,7 @@ class TontineRepository(
             tontineId = tontineId,
             type = ActivityType.TONTINE_UPDATED,
             title = "Paramètres mis à jour",
-            description = "L'administrateur a mis à jour les conditions : Cotisation $amount $currency, réception du $startDate au $endDate.",
+            description = "L'administrateur a mis à jour les conditions : Cotisation ${amount.toInt()} $currency, période du $startDate au $endDate.",
             timestamp = System.currentTimeMillis()
         )
         _activities.update { listOf(act) + it }
@@ -1597,18 +1704,497 @@ class TontineRepository(
             firestore.collection("activities").document(act.id).set(actMap)
         }
 
-        // Broadcast notification in real-time to all other members of this tontine
+        // Broadcast notification in real-time to all members of this tontine
         val tontineMembers = _members.value[tontineId] ?: emptyList()
-        val currentUserId = _currentUser.value?.id
-        tontineMembers.forEach { member ->
-            if (member.userId != currentUserId) {
+        tontineMembers.filter { !it.isPendingApproval }.distinctBy { it.userId }.forEach { member ->
+            triggerNotification(
+                userId = member.userId,
+                type = NotificationType.SYSTEM,
+                title = "Paramètres modifiés : $name",
+                message = "L'administrateur a mis à jour la période ($startDate au $endDate) et la cotisation (${amount.toInt()} $currency).",
+                tontineId = tontineId
+            )
+        }
+    }
+
+    // Admin updates contribution period only and notifies all members (Feedback 4)
+    fun updateContributionPeriod(
+        tontineId: String,
+        newStartDate: String,
+        newEndDate: String
+    ) {
+        val tontine = _tontines.value.find { it.id == tontineId } ?: return
+        val cleanStart = newStartDate.trim().ifBlank { tontine.startDate }
+        val cleanEnd = newEndDate.trim().ifBlank { tontine.endDate }
+
+        _tontines.update { list ->
+            list.map {
+                if (it.id == tontineId) {
+                    it.copy(
+                        startDate = cleanStart,
+                        endDate = cleanEnd,
+                        nextTurnStartDate = cleanEnd
+                    )
+                } else it
+            }
+        }
+        _cycles.update { map ->
+            map.mapValues { (tId, cycles) ->
+                if (tId == tontineId) {
+                    cycles.map { if (it.status == CycleStatus.ACTIVE) it.copy(dueDate = cleanEnd) else it }
+                } else cycles
+            }
+        }
+
+        val activeCycle = _cycles.value[tontineId]?.find { it.status == CycleStatus.ACTIVE }
+        if (firestore != null) {
+            firestore.collection("tontines").document(tontineId).update(
+                mapOf(
+                    "startDate" to cleanStart,
+                    "endDate" to cleanEnd,
+                    "nextTurnStartDate" to cleanEnd
+                )
+            )
+            if (activeCycle != null) {
+                firestore.collection("tontines").document(tontineId).collection("cycles").document(activeCycle.id)
+                    .update("dueDate", cleanEnd)
+            }
+        }
+
+        val act = ActivityItem(
+            id = "act_" + UUID.randomUUID().toString().take(8),
+            tontineId = tontineId,
+            type = ActivityType.TONTINE_UPDATED,
+            title = "📅 Période de cotisation modifiée",
+            description = "Nouvelle période définie par l'administrateur : du $cleanStart au $cleanEnd.",
+            timestamp = System.currentTimeMillis()
+        )
+        _activities.update { listOf(act) + it }
+        if (firestore != null) {
+            val actMap = hashMapOf<String, Any>(
+                "id" to act.id,
+                "tontineId" to tontineId,
+                "type" to act.type.name,
+                "title" to act.title,
+                "description" to act.description,
+                "timestamp" to act.timestamp
+            )
+            firestore.collection("activities").document(act.id).set(actMap)
+        }
+
+        val members = (_members.value[tontineId] ?: emptyList()).filter { !it.isPendingApproval }
+        members.distinctBy { it.userId }.forEach { member ->
+            triggerNotification(
+                userId = member.userId,
+                type = NotificationType.DEADLINE,
+                title = "📅 Période modifiée : ${tontine.name}",
+                message = "La période de cotisation de '${tontine.name}' a été modifiée par l'administrateur : du $cleanStart au $cleanEnd.",
+                tontineId = tontineId
+            )
+        }
+    }
+
+    // Admin triggers a turn at any time (Feedback 3 & 4)
+    fun triggerNextTurn(
+        tontineId: String,
+        customStartDate: String? = null,
+        customEndDate: String? = null,
+        targetMemberId: String? = null
+    ): Result<TontineCycle> {
+        val tontine = _tontines.value.firstOrNull { it.id == tontineId }
+            ?: return Result.failure(IllegalArgumentException("Tontine introuvable"))
+        val allMembers = (_members.value[tontineId] ?: emptyList()).filter { !it.isPendingApproval }.sortedBy { it.payoutOrder }
+        if (allMembers.isEmpty()) {
+            return Result.failure(IllegalStateException("Aucun membre actif dans cette tontine"))
+        }
+
+        // If pending launch, launch Tour #1 immediately with optional custom dates
+        if (tontine.isEffectivelyPending) {
+            val todayFormatted = customStartDate?.ifBlank { null } ?: TontineDateHelper.formatTontineDate(System.currentTimeMillis())
+            val dueFormatted = customEndDate?.ifBlank { null } ?: TontineDateHelper.advanceDate(todayFormatted, tontine.frequency)
+            val firstMember = if (targetMemberId != null) allMembers.find { it.id == targetMemberId } ?: allMembers.first() else allMembers.first()
+            val firstName = firstMember.getPartDisplayName(allMembers)
+            val cleanDesc = tontine.description
+                .replace(Regex("""\s*\(?Lancement\s*prévu\s*:[^)]*\)?""", RegexOption.IGNORE_CASE), "")
+                .trim()
+
+            _tontines.update { list ->
+                list.map {
+                    if (it.id == tontineId) it.copy(
+                        isPendingLaunch = false,
+                        description = cleanDesc,
+                        startDate = todayFormatted,
+                        endDate = dueFormatted,
+                        nextTurnStartDate = dueFormatted,
+                        nextTurnBeneficiaryName = firstName,
+                        activeCycleNumber = 1
+                    ) else it
+                }
+            }
+
+            val cycles = _cycles.value[tontineId] ?: emptyList()
+            val activeCycle = cycles.find { it.status == CycleStatus.ACTIVE } ?: cycles.lastOrNull()
+            val payingCount = if (tontine.isBeneficiaryExempt) (allMembers.size - 1).coerceAtLeast(1) else allMembers.size
+            val resultCycle = (activeCycle ?: TontineCycle(
+                id = "c_" + UUID.randomUUID().toString().take(6),
+                tontineId = tontineId,
+                cycleNumber = 1,
+                beneficiaryId = firstMember.userId,
+                beneficiaryMemberId = firstMember.id,
+                beneficiaryName = firstName,
+                beneficiaryPhone = firstMember.phoneNumber,
+                dueDate = dueFormatted,
+                status = CycleStatus.ACTIVE,
+                potExpected = tontine.contributionAmount * payingCount,
+                potCollected = 0.0,
+                currency = tontine.currency
+            )).copy(
+                beneficiaryId = firstMember.userId,
+                beneficiaryMemberId = firstMember.id,
+                beneficiaryName = firstName,
+                beneficiaryPhone = firstMember.phoneNumber,
+                dueDate = dueFormatted,
+                status = CycleStatus.ACTIVE,
+                potExpected = tontine.contributionAmount * payingCount
+            )
+            _cycles.update { map ->
+                val list = map[tontineId] ?: emptyList()
+                val replaced = if (activeCycle != null) list.map { if (it.id == activeCycle.id) resultCycle else it } else list + resultCycle
+                map + (tontineId to replaced)
+            }
+
+            if (firestore != null) {
+                firestore.collection("tontines").document(tontineId).update(
+                    mapOf(
+                        "isPendingLaunch" to false,
+                        "description" to cleanDesc,
+                        "startDate" to todayFormatted,
+                        "endDate" to dueFormatted,
+                        "nextTurnStartDate" to dueFormatted,
+                        "nextTurnBeneficiaryName" to firstName,
+                        "activeCycleNumber" to 1
+                    )
+                )
+                val cMap = hashMapOf<String, Any>(
+                    "id" to resultCycle.id,
+                    "tontineId" to tontineId,
+                    "cycleNumber" to resultCycle.cycleNumber,
+                    "beneficiaryId" to resultCycle.beneficiaryId,
+                    "beneficiaryMemberId" to resultCycle.beneficiaryMemberId,
+                    "beneficiaryName" to resultCycle.beneficiaryName,
+                    "beneficiaryPhone" to resultCycle.beneficiaryPhone,
+                    "dueDate" to resultCycle.dueDate,
+                    "status" to resultCycle.status.name,
+                    "potExpected" to resultCycle.potExpected,
+                    "potCollected" to resultCycle.potCollected,
+                    "currency" to resultCycle.currency
+                )
+                firestore.collection("tontines").document(tontineId).collection("cycles").document(resultCycle.id).set(cMap)
+            }
+
+            val launchMsg = "🚀 Tour #1 déclenché par l'administrateur pour '${tontine.name}' ! Période : $todayFormatted au $dueFormatted. Bénéficiaire en exergue : $firstName."
+            val act = ActivityItem(
+                id = "act_" + UUID.randomUUID().toString().take(8),
+                tontineId = tontineId,
+                type = ActivityType.CYCLE_STARTED,
+                title = "🚀 Tour #1 déclenché : $firstName",
+                description = launchMsg,
+                timestamp = System.currentTimeMillis()
+            )
+            _activities.update { listOf(act) + it }
+            if (firestore != null) {
+                firestore.collection("activities").document(act.id).set(
+                    hashMapOf(
+                        "id" to act.id,
+                        "tontineId" to tontineId,
+                        "type" to act.type.name,
+                        "title" to act.title,
+                        "description" to act.description,
+                        "timestamp" to act.timestamp
+                    )
+                )
+            }
+
+            allMembers.distinctBy { it.userId }.forEach { m ->
                 triggerNotification(
-                    userId = member.userId,
-                    type = NotificationType.SYSTEM,
-                    title = "Paramètres modifiés : $name",
-                    message = "L'administrateur a mis à jour les dates ($startDate au $endDate) et la cotisation ($amount $currency).",
+                    userId = m.userId,
+                    type = NotificationType.PAYOUT_TURN,
+                    title = if (m.userId == firstMember.userId) "🌟 C'est votre tour ! (${tontine.name})" else "🚀 Tour #1 déclenché : ${tontine.name}",
+                    message = launchMsg,
                     tontineId = tontineId
                 )
+            }
+            return Result.success(resultCycle)
+        }
+
+        // Active tontine -> trigger next turn immediately
+        val cycles = _cycles.value[tontineId] ?: emptyList()
+        val currentCycle = cycles.find { it.status == CycleStatus.ACTIVE } ?: cycles.lastOrNull()
+        val currentBeneficiaryMember = if (currentCycle != null) {
+            allMembers.find {
+                (currentCycle.beneficiaryMemberId.isNotBlank() && it.id == currentCycle.beneficiaryMemberId) ||
+                    it.id == currentCycle.beneficiaryId ||
+                    it.userId == currentCycle.beneficiaryId
+            }
+        } else null
+        val currentOrder = currentBeneficiaryMember?.payoutOrder ?: currentCycle?.cycleNumber ?: 0
+
+        val explicitTarget = if (targetMemberId != null) allMembers.find { it.id == targetMemberId } else null
+        val candidateNext = explicitTarget ?: allMembers.find { it.payoutOrder > currentOrder }
+
+        val isWrappingNewCycle = candidateNext == null
+        var newCycleTotal = tontine.totalCycles
+        val effectiveMembers: List<TontineMember>
+        val nextBeneficiary: TontineMember
+        val nextCycleNum: Int
+
+        if (isWrappingNewCycle) {
+            newCycleTotal = tontine.totalCycles + 1
+            effectiveMembers = if (tontine.autoRotation && allMembers.size > 1) {
+                val count = allMembers.size
+                val rotated = allMembers.map { m ->
+                    val newOrder = if (m.payoutOrder == 1) count else (m.payoutOrder - 1)
+                    m.copy(payoutOrder = newOrder)
+                }.sortedBy { it.payoutOrder }
+                _members.update { it + (tontineId to rotated) }
+                if (firestore != null) {
+                    rotated.forEach { rm ->
+                        firestore.collection("tontines").document(tontineId).collection("members").document(rm.id)
+                            .update("payoutOrder", rm.payoutOrder)
+                    }
+                }
+                rotated
+            } else {
+                allMembers
+            }
+            nextBeneficiary = effectiveMembers.first()
+            nextCycleNum = 1
+        } else {
+            effectiveMembers = allMembers
+            nextBeneficiary = candidateNext!!
+            nextCycleNum = (currentCycle?.cycleNumber ?: 0) + 1
+        }
+
+        val nextBeneficiaryName = nextBeneficiary.getPartDisplayName(effectiveMembers)
+        val newStartDate = customStartDate?.ifBlank { null } ?: TontineDateHelper.formatTontineDate(System.currentTimeMillis())
+        val baseDue = currentCycle?.dueDate?.ifBlank { null } ?: tontine.endDate
+        val newEndDate = customEndDate?.ifBlank { null } ?: TontineDateHelper.advanceDate(baseDue, tontine.frequency)
+
+        val payingCount = if (tontine.isBeneficiaryExempt) (effectiveMembers.size - 1).coerceAtLeast(1) else effectiveMembers.size
+        val nextPotExpected = tontine.contributionAmount * payingCount
+        val nextCycleId = "cycle_${tontineId}_c${newCycleTotal}_${nextCycleNum}_${UUID.randomUUID().toString().take(4)}"
+
+        val nextCycle = TontineCycle(
+            id = nextCycleId,
+            tontineId = tontineId,
+            cycleNumber = nextCycleNum,
+            beneficiaryId = nextBeneficiary.userId,
+            beneficiaryMemberId = nextBeneficiary.id,
+            beneficiaryName = nextBeneficiaryName,
+            beneficiaryPhone = nextBeneficiary.phoneNumber,
+            dueDate = newEndDate,
+            status = CycleStatus.ACTIVE,
+            potExpected = nextPotExpected,
+            potCollected = 0.0,
+            currency = tontine.currency
+        )
+
+        _cycles.update { map ->
+            val existing = map[tontineId] ?: emptyList()
+            val completedPrev = existing.map {
+                if (currentCycle != null && it.id == currentCycle.id) it.copy(status = CycleStatus.COMPLETED)
+                else if (it.status == CycleStatus.ACTIVE) it.copy(status = CycleStatus.COMPLETED)
+                else it
+            }
+            map + (tontineId to (completedPrev + nextCycle))
+        }
+
+        _tontines.update { list ->
+            list.map {
+                if (it.id == tontineId) it.copy(
+                    totalCycles = newCycleTotal,
+                    activeCycleNumber = nextCycleNum,
+                    startDate = newStartDate,
+                    endDate = newEndDate,
+                    nextTurnStartDate = newEndDate,
+                    nextTurnBeneficiaryName = nextBeneficiaryName,
+                    isPendingLaunch = false
+                ) else it
+            }
+        }
+
+        val triggerMsg = if (isWrappingNewCycle) {
+            "🔄 Nouveau cycle (#$newCycleTotal • Tour #1) déclenché manuellement par l'administrateur ! Bénéficiaire en exergue : $nextBeneficiaryName (période : $newStartDate au $newEndDate)."
+        } else {
+            "⚡ Le Tour #$nextCycleNum de '${tontine.name}' a été déclenché par l'administrateur ! Bénéficiaire en exergue : $nextBeneficiaryName (période : $newStartDate au $newEndDate)."
+        }
+
+        val act = ActivityItem(
+            id = "act_" + UUID.randomUUID().toString().take(8),
+            tontineId = tontineId,
+            type = ActivityType.CYCLE_STARTED,
+            title = "⚡ Tour #$nextCycleNum déclenché • $nextBeneficiaryName",
+            description = triggerMsg,
+            timestamp = System.currentTimeMillis()
+        )
+        _activities.update { listOf(act) + it }
+
+        if (firestore != null) {
+            if (currentCycle != null) {
+                firestore.collection("tontines").document(tontineId).collection("cycles").document(currentCycle.id)
+                    .update("status", CycleStatus.COMPLETED.name)
+            }
+            val nextCycleMap = hashMapOf<String, Any>(
+                "id" to nextCycle.id,
+                "tontineId" to nextCycle.tontineId,
+                "cycleNumber" to nextCycle.cycleNumber,
+                "beneficiaryId" to nextCycle.beneficiaryId,
+                "beneficiaryMemberId" to nextCycle.beneficiaryMemberId,
+                "beneficiaryName" to nextCycle.beneficiaryName,
+                "beneficiaryPhone" to nextCycle.beneficiaryPhone,
+                "dueDate" to nextCycle.dueDate,
+                "status" to nextCycle.status.name,
+                "potExpected" to nextCycle.potExpected,
+                "potCollected" to 0.0,
+                "currency" to nextCycle.currency
+            )
+            firestore.collection("tontines").document(tontineId).collection("cycles").document(nextCycle.id).set(nextCycleMap)
+            firestore.collection("tontines").document(tontineId).update(
+                mapOf(
+                    "totalCycles" to newCycleTotal,
+                    "activeCycleNumber" to nextCycleNum,
+                    "startDate" to newStartDate,
+                    "endDate" to newEndDate,
+                    "nextTurnStartDate" to newEndDate,
+                    "nextTurnBeneficiaryName" to nextBeneficiaryName,
+                    "isPendingLaunch" to false
+                )
+            )
+            firestore.collection("activities").document(act.id).set(
+                hashMapOf(
+                    "id" to act.id,
+                    "tontineId" to tontineId,
+                    "type" to act.type.name,
+                    "title" to act.title,
+                    "description" to act.description,
+                    "timestamp" to act.timestamp
+                )
+            )
+        }
+
+        effectiveMembers.distinctBy { it.userId }.forEach { member ->
+            val personalTitle = if (member.userId == nextBeneficiary.userId) {
+                "🌟 C'est votre tour ! (${tontine.name})"
+            } else {
+                "⚡ Nouveau tour déclenché : ${tontine.name}"
+            }
+            triggerNotification(
+                userId = member.userId,
+                type = NotificationType.PAYOUT_TURN,
+                title = personalTitle,
+                message = triggerMsg,
+                tontineId = tontineId
+            )
+        }
+
+        return Result.success(nextCycle)
+    }
+
+    // Send targeted reminder notifications to members who have NOT contributed yet in the active turn (Feedback 2)
+    fun sendTargetedUnpaidReminders(tontineId: String): Int {
+        val tontine = _tontines.value.find { it.id == tontineId } ?: return 0
+        if (tontine.isEffectivelyPending) return 0
+        val cycles = _cycles.value[tontineId] ?: emptyList()
+        val activeCycle = cycles.find { it.status == CycleStatus.ACTIVE } ?: cycles.lastOrNull() ?: return 0
+        val allMembers = (_members.value[tontineId] ?: emptyList()).filter { !it.isPendingApproval }
+        val cycleTxns = _transactions.value.filter { it.cycleId == activeCycle.id }
+
+        val unpaidMembers = allMembers.filter { member ->
+            val isBeneficiarySlot = if (activeCycle.beneficiaryMemberId.isNotBlank()) {
+                member.id == activeCycle.beneficiaryMemberId
+            } else {
+                member.id == activeCycle.beneficiaryId ||
+                    (member.userId == activeCycle.beneficiaryId && allMembers.count { it.userId == member.userId } == 1)
+            }
+            if (tontine.isBeneficiaryExempt && isBeneficiarySlot) {
+                false
+            } else {
+                val hasPaidOrPending = cycleTxns.any { txn ->
+                    val matchesSlot = if (txn.senderMemberId.isNotBlank()) {
+                        txn.senderMemberId == member.id
+                    } else {
+                        txn.senderId == member.userId && allMembers.count { it.userId == member.userId } == 1
+                    }
+                    matchesSlot && (
+                        txn.status == TransactionStatus.VALIDATED ||
+                            txn.status == TransactionStatus.PENDING_VALIDATION ||
+                            txn.status == TransactionStatus.PENDING_AI
+                        )
+                }
+                !hasPaidOrPending
+            }
+        }
+
+        val turnDateStr = TontineDateHelper.resolveTurnDateString(tontine, activeCycle)
+        unpaidMembers.distinctBy { it.userId }.forEach { member ->
+            triggerNotification(
+                userId = member.userId,
+                type = NotificationType.DEADLINE,
+                title = "💳 Rappel de cotisation : ${tontine.name}",
+                message = "Votre cotisation de ${tontine.contributionAmount.toInt()} ${tontine.currency} pour le Tour #${activeCycle.cycleNumber} (période ${tontine.startDate} au $turnDateStr) est attendue pour ${activeCycle.beneficiaryName}.",
+                tontineId = tontineId
+            )
+        }
+        return unpaidMembers.size
+    }
+
+    // Evaluate scheduled mid-month, J-7, J-1, and interval unpaid reminders for current user
+    fun evaluateScheduledRemindersForCurrentUser(sessionManager: SessionManager) {
+        val user = _currentUser.value ?: return
+        val dueReminders = com.example.service.TontineReminderEngine.evaluateRemindersForUser(
+            userId = user.id,
+            tontines = _tontines.value,
+            cyclesByTontine = _cycles.value,
+            membersByTontine = _members.value,
+            transactions = _transactions.value,
+            sessionManager = sessionManager
+        )
+        for (rem in dueReminders) {
+            val shouldNotify = when (rem.type) {
+                NotificationType.DEADLINE -> user.preferences.notifyDeadlines
+                NotificationType.PAYOUT_TURN -> user.preferences.notifyPayoutTurn
+                NotificationType.VALIDATION -> user.preferences.notifyValidations
+                NotificationType.INVITATION -> user.preferences.notifyInvitations
+                NotificationType.SYSTEM -> true
+            }
+            if (!shouldNotify) continue
+            sessionManager.markNotificationDispatched(rem.uniqueKey)
+            val newNotif = AppNotification(
+                id = rem.uniqueKey,
+                userId = rem.userId,
+                tontineId = rem.tontineId,
+                type = rem.type,
+                title = rem.title,
+                message = rem.message,
+                timestamp = System.currentTimeMillis(),
+                isRead = false
+            )
+            _notifications.update { list ->
+                if (list.any { it.id == rem.uniqueKey }) list else listOf(newNotif) + list
+            }
+            onNotificationArrived?.invoke(newNotif)
+            if (firestore != null) {
+                val notifMap = hashMapOf<String, Any>(
+                    "id" to rem.uniqueKey,
+                    "userId" to rem.userId,
+                    "tontineId" to rem.tontineId,
+                    "type" to rem.type.name,
+                    "title" to rem.title,
+                    "message" to rem.message,
+                    "timestamp" to newNotif.timestamp,
+                    "isRead" to false
+                )
+                firestore.collection("notifications").document(rem.uniqueKey).set(notifMap)
             }
         }
     }
@@ -1616,8 +2202,9 @@ class TontineRepository(
     // Admin launches a pending tontine at any time (Feedback B.10)
     fun launchTontine(tontineId: String) {
         val tontine = _tontines.value.firstOrNull { it.id == tontineId } ?: return
-        val allMembers = _members.value[tontineId] ?: emptyList()
+        val allMembers = (_members.value[tontineId] ?: emptyList()).filter { !it.isPendingApproval }
         val firstBeneficiary = allMembers.sortedBy { it.payoutOrder }.firstOrNull()
+        val beneficiaryLabel = firstBeneficiary?.getPartDisplayName(allMembers) ?: "Premier bénéficiaire"
         val cleanDesc = tontine.description
             .replace(Regex("""\s*\(?Lancement\s*prévu\s*:[^)]*\)?""", RegexOption.IGNORE_CASE), "")
             .trim()
@@ -1627,7 +2214,9 @@ class TontineRepository(
                 if (it.id == tontineId) {
                     it.copy(
                         isPendingLaunch = false,
-                        description = cleanDesc
+                        description = cleanDesc,
+                        nextTurnBeneficiaryName = beneficiaryLabel,
+                        nextTurnStartDate = it.endDate
                     )
                 } else it
             }
@@ -1637,12 +2226,13 @@ class TontineRepository(
             firestore.collection("tontines").document(tontineId)
                 .update(mapOf(
                     "isPendingLaunch" to false,
-                    "description" to cleanDesc
+                    "description" to cleanDesc,
+                    "nextTurnBeneficiaryName" to beneficiaryLabel,
+                    "nextTurnStartDate" to tontine.endDate
                 ))
         }
 
-        val beneficiaryLabel = firstBeneficiary?.getPartDisplayName(allMembers) ?: "Premier bénéficiaire"
-        val launchMsg = "🚀 La tontine '${tontine.name}' vient d'être lancée ! Les cotisations pour le tour #1 (Bénéficiaire : $beneficiaryLabel) sont ouvertes."
+        val launchMsg = "🚀 La tontine '${tontine.name}' vient d'être lancée ! Les cotisations pour le tour #1 (Bénéficiaire en exergue : $beneficiaryLabel) sont ouvertes."
 
         val act = ActivityItem(
             id = "act_" + UUID.randomUUID().toString().take(8),
@@ -1665,7 +2255,7 @@ class TontineRepository(
             firestore.collection("activities").document(act.id).set(actMap)
         }
 
-        allMembers.forEach { m ->
+        allMembers.distinctBy { it.userId }.forEach { m ->
             triggerNotification(
                 userId = m.userId,
                 type = NotificationType.SYSTEM,

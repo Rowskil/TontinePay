@@ -392,5 +392,208 @@ class ExampleUnitTest {
         assertFalse(isValid("123"))
         assertFalse(isValid("phone_text"))
     }
+
+    @Test
+    fun testAdminCanUpdateAutoRotationAndPeriodAnytime() {
+        repository.createUser("Admin", "+237 690 00 00 01")
+        val tontine = repository.createTontine(
+            name = "Tontine Flexible",
+            description = "Desc",
+            amount = 15000.0,
+            frequency = TontineFrequency.MONTHLY,
+            currency = "XAF",
+            memberCount = 3,
+            isPendingLaunch = false,
+            autoRotation = false
+        )
+        repository.addMember(tontine.id, "Membre 2", "+237 690 00 00 02")
+
+        repository.updateTontineSettings(
+            tontineId = tontine.id,
+            name = "Tontine Flexible",
+            description = "Nouvelle description",
+            amount = 20000.0,
+            frequency = TontineFrequency.MONTHLY,
+            currency = "XAF",
+            startDate = "01 déc. 2026",
+            endDate = "28 déc. 2026",
+            latePenaltyFee = 1000.0,
+            isBeneficiaryExempt = true,
+            autoRotation = true
+        )
+
+        val updated = repository.tontines.value.first { it.id == tontine.id }
+        assertTrue("autoRotation must be editable even on active tontine", updated.autoRotation)
+        assertEquals("01 déc. 2026", updated.startDate)
+        assertEquals("28 déc. 2026", updated.endDate)
+
+        repository.updateContributionPeriod(tontine.id, "05 déc. 2026", "25 déc. 2026")
+        val afterPeriod = repository.tontines.value.first { it.id == tontine.id }
+        assertEquals("05 déc. 2026", afterPeriod.startDate)
+        assertEquals("25 déc. 2026", afterPeriod.endDate)
+        val activeCycle = repository.cycles.value[tontine.id]?.find { it.status == CycleStatus.ACTIVE }
+        assertEquals("25 déc. 2026", activeCycle?.dueDate)
+        assertTrue(repository.notifications.value.any { it.type == NotificationType.DEADLINE && it.tontineId == tontine.id })
+    }
+
+    @Test
+    fun testTriggerNextTurnHighlightsNextBeneficiaryAndNotifiesMembers() {
+        val admin = repository.createUser("Admin One", "+237 690 10 00 01")
+        val tontine = repository.createTontine(
+            name = "Tontine Rotation",
+            description = "Test",
+            amount = 10000.0,
+            frequency = TontineFrequency.MONTHLY,
+            currency = "XAF",
+            memberCount = 2
+        )
+        repository.addMember(tontine.id, "Beneficiaire Deux", "+237 690 10 00 02")
+
+        val res = repository.triggerNextTurn(tontine.id, "01 déc. 2026", "31 déc. 2026")
+        assertTrue("triggerNextTurn must succeed", res.isSuccess)
+        val newCycle = res.getOrThrow()
+        assertEquals(2, newCycle.cycleNumber)
+        assertEquals("Beneficiaire Deux", newCycle.beneficiaryName)
+        assertEquals("31 déc. 2026", newCycle.dueDate)
+
+        val updatedTontine = repository.tontines.value.first { it.id == tontine.id }
+        assertEquals("Beneficiaire Deux", updatedTontine.nextTurnBeneficiaryName)
+        assertEquals(2, updatedTontine.activeCycleNumber)
+        assertTrue(repository.notifications.value.any { it.type == NotificationType.PAYOUT_TURN && it.tontineId == tontine.id })
+        assertNotEquals(admin.id, newCycle.beneficiaryId)
+    }
+
+    @Test
+    fun testTargetedUnpaidRemindersOnlyTargetUnpaidMembers() {
+        repository.createUser("Admin Benef", "+237 690 20 00 01")
+        val tontine = repository.createTontine(
+            name = "Tontine Impayes",
+            description = "Test",
+            amount = 10000.0,
+            frequency = TontineFrequency.MONTHLY,
+            currency = "XAF",
+            memberCount = 3,
+            isBeneficiaryExempt = true
+        )
+        repository.addMember(tontine.id, "Payeur Valid", "+237 690 20 00 02")
+        repository.addMember(tontine.id, "Retardataire", "+237 690 20 00 03")
+
+        val members = repository.members.value[tontine.id]!!
+        val paidMember = members.first { it.fullName == "Payeur Valid" }
+        val unpaidMember = members.first { it.fullName == "Retardataire" }
+        val cycle = repository.cycles.value[tontine.id]!!.first()
+
+        repository.submitTransaction(
+            cycleId = cycle.id,
+            sender = User(paidMember.userId, paidMember.phoneNumber, paidMember.fullName),
+            receiverId = cycle.beneficiaryId,
+            receiverName = cycle.beneficiaryName,
+            receiverPhone = cycle.beneficiaryPhone,
+            amount = 10000.0,
+            currency = "XAF",
+            extractedData = ExtractedReceiptData(transactionId = "TX_PAID_1", amount = 10000.0, currency = "XAF"),
+            senderMemberId = paidMember.id,
+            receiverMemberId = cycle.beneficiaryMemberId
+        )
+
+        val notifiedCount = repository.sendTargetedUnpaidReminders(tontine.id)
+        assertEquals(1, notifiedCount)
+        assertTrue(repository.notifications.value.any { it.userId == unpaidMember.userId && it.type == NotificationType.DEADLINE })
+        assertFalse(repository.notifications.value.any { it.userId == paidMember.userId && it.type == NotificationType.DEADLINE })
+    }
+
+    @Test
+    fun testTontineDateHelperParsingAndAdvancing() {
+        val parsedFr = com.example.data.TontineDateHelper.parseTontineDate("30 nov. 2026")
+        assertNotNull("French short month with dot must parse", parsedFr)
+        assertEquals(2026, parsedFr!!.get(java.util.Calendar.YEAR))
+        assertEquals(java.util.Calendar.NOVEMBER, parsedFr.get(java.util.Calendar.MONTH))
+        assertEquals(30, parsedFr.get(java.util.Calendar.DAY_OF_MONTH))
+
+        val parsedNext = com.example.data.TontineDateHelper.advanceDate("15 nov. 2026", TontineFrequency.MONTHLY)
+        val calNext = com.example.data.TontineDateHelper.parseTontineDate(parsedNext)
+        assertNotNull(calNext)
+        assertEquals(java.util.Calendar.DECEMBER, calNext!!.get(java.util.Calendar.MONTH))
+        assertEquals(15, calNext.get(java.util.Calendar.DAY_OF_MONTH))
+    }
+
+    @Test
+    fun testReminderEngineMidMonthJ7J1AndTargetedUnpaid() {
+        val dispatched = mutableSetOf<String>()
+        val tontine = Tontine(
+            id = "t_rem_test",
+            name = "Tontine Rappels",
+            description = "Test",
+            creatorId = "u_admin",
+            contributionAmount = 25000.0,
+            frequency = TontineFrequency.MONTHLY,
+            currency = "XAF",
+            totalMembers = 2,
+            startDate = "01 nov. 2026",
+            endDate = "22 nov. 2026",
+            isBeneficiaryExempt = true,
+            isPendingLaunch = false
+        )
+        val members = listOf(
+            TontineMember("m_admin", tontine.id, "u_admin", "Admin", "+237690000001", role = MemberRole.ADMIN, payoutOrder = 1),
+            TontineMember("m_user", tontine.id, "u_member", "Paul", "+237690000002", role = MemberRole.MEMBER, payoutOrder = 2)
+        )
+        val cycle = TontineCycle(
+            id = "c_1",
+            tontineId = tontine.id,
+            cycleNumber = 1,
+            beneficiaryId = "u_admin",
+            beneficiaryMemberId = "m_admin",
+            beneficiaryName = "Admin",
+            beneficiaryPhone = "+237690000001",
+            dueDate = "22 nov. 2026",
+            status = CycleStatus.ACTIVE,
+            potExpected = 25000.0
+        )
+
+        val nov15 = java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.NOVEMBER, 15, 10, 0, 0) }.timeInMillis
+        val remNov15 = com.example.service.TontineReminderEngine.evaluateRemindersForUser(
+            userId = "u_member",
+            tontines = listOf(tontine),
+            cyclesByTontine = mapOf(tontine.id to listOf(cycle)),
+            membersByTontine = mapOf(tontine.id to members),
+            transactions = emptyList(),
+            isAlreadyDispatched = { it in dispatched },
+            nowMillis = nov15
+        )
+        assertTrue("Expected mid-month reminder on Nov 15", remNov15.any { it.uniqueKey.startsWith("rem_mid_") })
+        assertTrue("Expected J-7 reminder 7 days before Nov 22", remNov15.any { it.uniqueKey.startsWith("rem_j7_") })
+        assertTrue("Expected targeted unpaid reminder inside interval", remNov15.any { it.uniqueKey.startsWith("rem_unpaid_") })
+        dispatched.addAll(remNov15.map { it.uniqueKey })
+
+        val nov21 = java.util.Calendar.getInstance().apply { set(2026, java.util.Calendar.NOVEMBER, 21, 10, 0, 0) }.timeInMillis
+        val paidTxn = Transaction(
+            id = "tx_1",
+            cycleId = cycle.id,
+            senderId = "u_member",
+            senderMemberId = "m_user",
+            senderName = "Paul",
+            senderPhone = "+237690000002",
+            receiverId = "u_admin",
+            receiverMemberId = "m_admin",
+            receiverName = "Admin",
+            receiverPhone = "+237690000001",
+            amount = 25000.0,
+            currency = "XAF",
+            status = TransactionStatus.VALIDATED,
+            extractedData = ExtractedReceiptData(transactionId = "REF_OK", amount = 25000.0)
+        )
+        val remNov21 = com.example.service.TontineReminderEngine.evaluateRemindersForUser(
+            userId = "u_member",
+            tontines = listOf(tontine),
+            cyclesByTontine = mapOf(tontine.id to listOf(cycle)),
+            membersByTontine = mapOf(tontine.id to members),
+            transactions = listOf(paidTxn),
+            isAlreadyDispatched = { it in dispatched },
+            nowMillis = nov21
+        )
+        assertTrue("Expected J-1 reminder on Nov 21", remNov21.any { it.uniqueKey.startsWith("rem_j1_") })
+        assertFalse("Already paid member must NOT receive unpaid reminder", remNov21.any { it.uniqueKey.startsWith("rem_unpaid_") })
+    }
 }
 

@@ -32,8 +32,8 @@ jobs:
         run: |
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
-          if [ -z "$VERSION_NAME" ]; then VERSION_NAME="1.6.0"; fi
-          if [ -z "$VERSION_CODE" ]; then VERSION_CODE="160"; fi
+          if [ -z "$VERSION_NAME" ]; then VERSION_NAME="1.7.0"; fi
+          if [ -z "$VERSION_CODE" ]; then VERSION_CODE="170"; fi
           echo "APP_VERSION=$VERSION_NAME" >> $GITHUB_ENV
           echo "APP_TAG=v$VERSION_NAME" >> $GITHUB_ENV
           echo "APP_CODE=$VERSION_CODE" >> $GITHUB_ENV

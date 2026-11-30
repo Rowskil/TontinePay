@@ -47,7 +47,9 @@ data class MemberCotisationStatus(
     val status: CotisationStatus,
     val transaction: Transaction? = null,
     val amountDue: Double = 0.0,
-    val penaltyFee: Double = 0.0
+    val penaltyFee: Double = 0.0,
+    val isCurrentBeneficiary: Boolean = false,
+    val isNextBeneficiary: Boolean = false
 )
 
 class TontineViewModel @JvmOverloads constructor(
@@ -261,6 +263,22 @@ class TontineViewModel @JvmOverloads constructor(
         // Schedule periodic background push notification synchronization
         TontineNotificationSyncJob.schedule(application)
 
+        // Evaluate scheduled tontine reminders (mid-month, J-7, J-1, unpaid in interval)
+        viewModelScope.launch {
+            combine(
+                tontines,
+                repository.cycles,
+                repository.transactions,
+                currentUser
+            ) { tList, _, _, user ->
+                user != null && tList.isNotEmpty()
+            }.collect { ready ->
+                if (ready) {
+                    repository.evaluateScheduledRemindersForCurrentUser(sessionManager)
+                }
+            }
+        }
+
         // Realtime server version check across all devices
         viewModelScope.launch {
             repository.serverAppVersion.collect { serverVer ->
@@ -278,7 +296,7 @@ class TontineViewModel @JvmOverloads constructor(
                             context = getApplication<android.app.Application>(),
                             notificationId = 99991,
                             title = "🚀 Mise à jour $serverVer disponible",
-                            message = "TontinePay $serverVer est disponible avec le nouveau logo et les dernières améliorations !",
+                            message = "TontinePay $serverVer est disponible avec de nouvelles fonctionnalités d'administration et rappels automatiques !",
                             tontineId = null,
                             notificationDocId = notifKey
                         )
@@ -322,6 +340,7 @@ class TontineViewModel @JvmOverloads constructor(
     fun refreshData() {
         viewModelScope.launch {
             _isRefreshing.value = true
+            repository.evaluateScheduledRemindersForCurrentUser(sessionManager)
             delay(600)
             _isRefreshing.value = false
         }
@@ -365,7 +384,7 @@ class TontineViewModel @JvmOverloads constructor(
         list.count { !it.isRead }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    // Cotisation Matrix (Vert = Validé, Jaune = En attente, Rouge = Non payé/Retard, Or/Bleu = Bénéficiaire Exempté)
+    // Cotisation Matrix (Vert = Validé, Jaune = En attente, Rouge = Non payé/Retard, Or = Bénéficiaire en exergue)
     val cotisationMatrix: StateFlow<List<MemberCotisationStatus>> = combine(
         currentMembers,
         currentTransactions,
@@ -373,23 +392,54 @@ class TontineViewModel @JvmOverloads constructor(
         selectedTontine
     ) { members, txns, cycle, tontine ->
         val isExempt = tontine?.isBeneficiaryExempt ?: true
-        val beneficiaryId = cycle?.beneficiaryId
         val contributionAmount = tontine?.contributionAmount ?: 0.0
         val penalty = tontine?.latePenaltyFee ?: 0.0
 
-        members.map { member ->
-            val isBeneficiarySlot = if (cycle?.beneficiaryMemberId?.isNotBlank() == true) {
+        val activeSorted = members.filter { !it.isPendingApproval }.sortedBy { it.payoutOrder }
+        val currentBeneficiaryMemberId = activeSorted.firstOrNull { member ->
+            if (cycle?.beneficiaryMemberId?.isNotBlank() == true) {
                 member.id == cycle.beneficiaryMemberId
+            } else {
+                member.id == cycle?.beneficiaryId ||
+                    (member.userId == cycle?.beneficiaryId && members.count { it.userId == member.userId } == 1)
+            }
+        }?.id
+
+        val currentOrder = activeSorted.find { it.id == currentBeneficiaryMemberId }?.payoutOrder
+            ?: cycle?.cycleNumber
+            ?: 1
+        val nextBeneficiaryMemberId = activeSorted.firstOrNull { it.payoutOrder > currentOrder }?.id
+            ?: if (activeSorted.size > 1) {
+                if (tontine?.autoRotation == true) {
+                    activeSorted.getOrNull(1)?.id ?: activeSorted.firstOrNull()?.id
+                } else {
+                    activeSorted.firstOrNull()?.id
+                }
+            } else null
+
+        val dueStr = if (tontine != null) com.example.data.TontineDateHelper.resolveTurnDateString(tontine, cycle) else ""
+        val nowMillis = System.currentTimeMillis()
+        val dueCal = if (dueStr.isNotBlank()) com.example.data.TontineDateHelper.parseTontineDate(dueStr, nowMillis) else null
+        val isPastDue = tontine != null && !tontine.isEffectivelyPending && dueCal != null &&
+            !com.example.data.TontineDateHelper.isWithinContributionInterval(nowMillis, tontine.startDate, dueStr) &&
+            com.example.data.TontineDateHelper.daysBetweenCalendarDays(nowMillis, dueCal.timeInMillis) < 0
+
+        members.map { member ->
+            val isBeneficiarySlot = if (currentBeneficiaryMemberId != null) {
+                member.id == currentBeneficiaryMemberId
             } else {
                 member.id == cycle?.beneficiaryId || (member.userId == cycle?.beneficiaryId && members.count { it.userId == member.userId } == 1)
             }
+            val isNextSlot = nextBeneficiaryMemberId != null && member.id == nextBeneficiaryMemberId && member.id != currentBeneficiaryMemberId
 
             if (isExempt && isBeneficiarySlot) {
                 MemberCotisationStatus(
                     member = member,
                     status = CotisationStatus.BENEFICIARY_EXEMPT,
                     amountDue = 0.0,
-                    penaltyFee = 0.0
+                    penaltyFee = 0.0,
+                    isCurrentBeneficiary = true,
+                    isNextBeneficiary = false
                 )
             } else {
                 val memberTxn = txns.firstOrNull { txn ->
@@ -405,31 +455,37 @@ class TontineViewModel @JvmOverloads constructor(
                         status = CotisationStatus.VALIDATED,
                         transaction = memberTxn,
                         amountDue = 0.0,
-                        penaltyFee = 0.0
+                        penaltyFee = 0.0,
+                        isCurrentBeneficiary = isBeneficiarySlot,
+                        isNextBeneficiary = isNextSlot
                     )
                     TransactionStatus.PENDING_VALIDATION, TransactionStatus.PENDING_AI -> MemberCotisationStatus(
                         member = member,
                         status = CotisationStatus.PENDING,
                         transaction = memberTxn,
                         amountDue = 0.0,
-                        penaltyFee = 0.0
+                        penaltyFee = 0.0,
+                        isCurrentBeneficiary = isBeneficiarySlot,
+                        isNextBeneficiary = isNextSlot
                     )
                     else -> {
-                        // Membre non payé : Vérifier pénalité d'amende de retard
-                        val isLate = member.payoutOrder > 5 || member.id == "tm_7" || member.id == "tm_8" || member.id == "tm_9" || member.id == "tm_10"
-                        if (isLate) {
+                        if (isPastDue && penalty > 0.0) {
                             MemberCotisationStatus(
                                 member = member,
                                 status = CotisationStatus.LATE_UNPAID,
                                 amountDue = contributionAmount + penalty,
-                                penaltyFee = penalty
+                                penaltyFee = penalty,
+                                isCurrentBeneficiary = isBeneficiarySlot,
+                                isNextBeneficiary = isNextSlot
                             )
                         } else {
                             MemberCotisationStatus(
                                 member = member,
                                 status = CotisationStatus.UNPAID,
                                 amountDue = contributionAmount,
-                                penaltyFee = 0.0
+                                penaltyFee = 0.0,
+                                isCurrentBeneficiary = isBeneficiarySlot,
+                                isNextBeneficiary = isNextSlot
                             )
                         }
                     }
@@ -828,6 +884,26 @@ class TontineViewModel @JvmOverloads constructor(
 
     fun launchTontine(tontineId: String) {
         repository.launchTontine(tontineId)
+    }
+
+    fun triggerNextTurn(
+        tontineId: String,
+        startDate: String? = null,
+        endDate: String? = null,
+        targetMemberId: String? = null,
+        onSuccess: (TontineCycle) -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val result = repository.triggerNextTurn(tontineId, startDate, endDate, targetMemberId)
+        result.onSuccess(onSuccess).onFailure { onError(it.message ?: "Impossible de déclencher le tour") }
+    }
+
+    fun updateContributionPeriod(tontineId: String, startDate: String, endDate: String) {
+        repository.updateContributionPeriod(tontineId, startDate, endDate)
+    }
+
+    fun sendTargetedUnpaidReminders(tontineId: String): Int {
+        return repository.sendTargetedUnpaidReminders(tontineId)
     }
 
     fun deleteCurrentTontine() {
