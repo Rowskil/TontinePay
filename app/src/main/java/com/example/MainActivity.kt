@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel: TontineViewModel by viewModels()
     private lateinit var networkMonitor: NetworkMonitor
     private var pendingDeepLinkCode by mutableStateOf<String?>(null)
+    private var pendingNavigateToSettings by mutableStateOf(false)
 
     private fun extractInviteCode(intent: android.content.Intent?): String? {
         val uri = intent?.data ?: return null
@@ -216,6 +217,9 @@ class MainActivity : ComponentActivity() {
                             val userNotifications by viewModel.userNotifications.collectAsStateWithLifecycle()
                             val unreadNotifCount by viewModel.unreadNotificationsCount.collectAsStateWithLifecycle()
                             val ocrState by viewModel.ocrState.collectAsStateWithLifecycle()
+                            val latestServerVersion by viewModel.latestServerVersion.collectAsStateWithLifecycle()
+                            val serverReleaseNotes by viewModel.serverReleaseNotes.collectAsStateWithLifecycle()
+                            val updateStatusMessage by viewModel.updateStatusMessage.collectAsStateWithLifecycle()
                             val isUpdateAvailable by viewModel.isUpdateAvailable.collectAsStateWithLifecycle()
                             val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsStateWithLifecycle()
                             val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
@@ -225,11 +229,26 @@ class MainActivity : ComponentActivity() {
                             val serverDownloadUrl by viewModel.serverDownloadUrl.collectAsStateWithLifecycle()
 
                             val notifTontineId = intent?.getStringExtra("selected_tontine_id")
-                            val initialScreen = if (!notifTontineId.isNullOrBlank()) AppScreen.TONTINE_DETAIL else AppScreen.TONTINE_LIST
+                            val notifDocId = intent?.getStringExtra("notification_doc_id")
+                            val isUpdateNotificationLaunch = !notifDocId.isNullOrBlank() &&
+                                com.example.data.AppUpdateHelper.extractTargetVersionFromNotificationId(notifDocId) != null
+                            val initialScreen = when {
+                                !notifTontineId.isNullOrBlank() -> AppScreen.TONTINE_DETAIL
+                                isUpdateNotificationLaunch -> AppScreen.PROFILE_SETTINGS
+                                else -> AppScreen.TONTINE_LIST
+                            }
                             val initialTab = if (!notifTontineId.isNullOrBlank()) 2 else 0
 
                             var currentScreen by remember { mutableStateOf(initialScreen) }
                             var detailInitialTab by remember { mutableIntStateOf(initialTab) }
+
+                            LaunchedEffect(isUpdateNotificationLaunch, pendingNavigateToSettings) {
+                                if (isUpdateNotificationLaunch || pendingNavigateToSettings) {
+                                    currentScreen = AppScreen.PROFILE_SETTINGS
+                                    pendingNavigateToSettings = false
+                                    viewModel.checkForServerUpdate()
+                                }
+                            }
 
                             // Feedback A.3: Every back gesture/button press must lead back to Home screen before exiting
                             BackHandler(enabled = currentScreen != AppScreen.TONTINE_LIST) {
@@ -344,10 +363,12 @@ class MainActivity : ComponentActivity() {
                                                  },
                                                  isRefreshing = isRefreshing,
                                                  isUpdateAvailable = isUpdateAvailable,
+                                                 latestServerVersion = latestServerVersion,
                                                  isDownloadingUpdate = isDownloadingUpdate,
                                                  updateProgress = updateProgress,
                                                  isUpdateReadyToRestart = isUpdateReadyToRestart,
                                                  onDownloadUpdate = { viewModel.downloadAndApplyUpdate(this@MainActivity) },
+                                                 onDownloadExternal = { viewModel.openExternalDownload(this@MainActivity) },
                                                  onRestartApp = { viewModel.restartAppAfterUpdate(this@MainActivity) },
                                                  onDismissUpdate = { viewModel.dismissUpdateBanner() }
                                              )
@@ -384,7 +405,9 @@ class MainActivity : ComponentActivity() {
                                          isDarkMode = isDarkMode,
                                          accentTheme = accentTheme,
                                          currentAppVersion = viewModel.currentAppVersion.collectAsStateWithLifecycle().value,
-                                         latestServerVersion = viewModel.latestServerVersion.collectAsStateWithLifecycle().value,
+                                         latestServerVersion = latestServerVersion,
+                                         serverReleaseNotes = serverReleaseNotes,
+                                         updateStatusMessage = updateStatusMessage,
                                          isCheckingUpdate = viewModel.isCheckingUpdate.collectAsStateWithLifecycle().value,
                                          isUpdateAvailable = isUpdateAvailable,
                                          isDownloadingUpdate = isDownloadingUpdate,
@@ -392,12 +415,15 @@ class MainActivity : ComponentActivity() {
                                          isUpdateReadyToRestart = isUpdateReadyToRestart,
                                          onCheckForUpdate = {
                                              viewModel.checkForServerUpdate { hasNew ->
-                                                 if (!hasNew) {
+                                                 if (hasNew) {
+                                                     Toast.makeText(this@MainActivity, "Mise à jour disponible !", Toast.LENGTH_SHORT).show()
+                                                 } else if (viewModel.updateStatusMessage.value == null) {
                                                      Toast.makeText(this@MainActivity, "Votre application est déjà à jour !", Toast.LENGTH_SHORT).show()
                                                  }
                                              }
                                          },
                                          onDownloadUpdate = { viewModel.downloadAndApplyUpdate(this@MainActivity) },
+                                         onDownloadExternal = { viewModel.openExternalDownload(this@MainActivity) },
                                          onRestartApp = { viewModel.restartAppAfterUpdate(this@MainActivity) },
                                          onSelectDisplayMode = { viewModel.setDisplayMode(it) },
                                          onToggleDarkMode = { viewModel.toggleDarkMode(it) },
@@ -728,6 +754,9 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("notification_doc_id")?.let { docId ->
             if (docId.isNotBlank()) {
                 viewModel.markNotificationAsRead(docId)
+                if (com.example.data.AppUpdateHelper.extractTargetVersionFromNotificationId(docId) != null) {
+                    pendingNavigateToSettings = true
+                }
             }
         }
         intent.getStringExtra("selected_tontine_id")?.let { tId ->

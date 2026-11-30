@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.data.AppUpdateHelper
 import com.example.data.SessionManager
 import com.example.model.*
 import com.example.ui.NotificationHelper
@@ -61,12 +62,17 @@ class TontineNotificationSyncJob : JobService() {
                             Log.w("NotificationSyncJob", "Broadcast fetch ignored", e)
                         }
 
+                        val installedVer = sessionManager.getAppliedVersion()
                         for (doc in allDocs) {
                             val isRead = doc.getBoolean("isRead") ?: false
                             val timestamp = doc.getLong("timestamp") ?: 0L
                             val title = doc.getString("title") ?: "TontinePay"
                             val message = doc.getString("message") ?: ""
                             val tontineId = doc.getString("tontineId")
+
+                            if (!AppUpdateHelper.isUpdateNotificationRelevant(doc.id, installedVer)) {
+                                continue
+                            }
 
                             if (!isRead && timestamp > lastTimestamp && !sessionManager.isNotificationDispatched(doc.id)) {
                                 NotificationHelper.showSystemNotification(
@@ -276,15 +282,7 @@ class TontineNotificationSyncJob : JobService() {
     }
 
     private fun isNewerVersion(serverVer: String, currentVer: String): Boolean {
-        val cleanServer = serverVer.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
-        val cleanCurrent = currentVer.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
-        for (i in 0 until maxOf(cleanServer.size, cleanCurrent.size)) {
-            val s = cleanServer.getOrElse(i) { 0 }
-            val c = cleanCurrent.getOrElse(i) { 0 }
-            if (s > c) return true
-            if (s < c) return false
-        }
-        return false
+        return AppUpdateHelper.isNewerVersion(serverVer, currentVer)
     }
 
     companion object {

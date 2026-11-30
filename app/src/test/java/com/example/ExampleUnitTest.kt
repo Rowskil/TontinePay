@@ -595,5 +595,23 @@ class ExampleUnitTest {
         assertTrue("Expected J-1 reminder on Nov 21", remNov21.any { it.uniqueKey.startsWith("rem_j1_") })
         assertFalse("Already paid member must NOT receive unpaid reminder", remNov21.any { it.uniqueKey.startsWith("rem_unpaid_") })
     }
+
+    @Test
+    fun testAppUpdateHelperVersionComparisonAndNotificationFiltering() {
+        assertTrue(com.example.data.AppUpdateHelper.isNewerVersion("v1.7.1", "v1.7.0"))
+        assertTrue(com.example.data.AppUpdateHelper.isNewerVersion("1.8.0", "v1.7.1"))
+        assertFalse(com.example.data.AppUpdateHelper.isNewerVersion("v1.7.0", "v1.7.0"))
+        assertFalse(com.example.data.AppUpdateHelper.isNewerVersion("v1.6.9", "v1.7.0"))
+
+        assertEquals("v1.7.0", com.example.data.AppUpdateHelper.extractTargetVersionFromNotificationId("app_update_announcement_v1_7_0"))
+        assertEquals("v1.7.1", com.example.data.AppUpdateHelper.extractTargetVersionFromNotificationId("update_notif_v1.7.1"))
+        assertNull(com.example.data.AppUpdateHelper.extractTargetVersionFromNotificationId("rem_j7_t1_1"))
+
+        // Already on v1.7.0 must ignore v1.7.0 update announcement, while seeing v1.7.1 announcement
+        assertFalse(com.example.data.AppUpdateHelper.isUpdateNotificationRelevant("app_update_announcement_v1_7_0", "v1.7.0"))
+        assertFalse(com.example.data.AppUpdateHelper.isUpdateNotificationRelevant("app_update_announcement_v1_7_0", "v1.7.1"))
+        assertTrue(com.example.data.AppUpdateHelper.isUpdateNotificationRelevant("app_update_announcement_v1_7_1", "v1.7.0"))
+        assertTrue(com.example.data.AppUpdateHelper.isUpdateNotificationRelevant("rem_mid_123", "v1.7.0"))
+    }
 }
 

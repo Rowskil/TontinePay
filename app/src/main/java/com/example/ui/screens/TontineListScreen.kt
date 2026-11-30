@@ -49,10 +49,12 @@ fun TontineListScreen(
     onRefresh: () -> Unit = {},
     isRefreshing: Boolean = false,
     isUpdateAvailable: Boolean = false,
+    latestServerVersion: String = "",
     isDownloadingUpdate: Boolean = false,
     updateProgress: Float = 0f,
     isUpdateReadyToRestart: Boolean = false,
     onDownloadUpdate: () -> Unit = {},
+    onDownloadExternal: () -> Unit = {},
     onRestartApp: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -194,13 +196,13 @@ fun TontineListScreen(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(
-                                            text = "Mise à jour serveur disponible",
+                                            text = if (latestServerVersion.isNotBlank()) "Mise à jour $latestServerVersion disponible" else "Mise à jour disponible",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer
                                         )
                                         Text(
-                                            text = "Nouvelle version prête sans re-téléchargement",
+                                            text = "Téléchargez l'APK in-app ou via votre navigateur",
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                         )
@@ -223,7 +225,7 @@ fun TontineListScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Application de la mise à jour... ${(updateProgress * 100).toInt()}%",
+                                    text = "Téléchargement de l'APK... ${(updateProgress * 100).toInt()}%",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
@@ -235,21 +237,35 @@ fun TontineListScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Redémarrer maintenant", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Installer l'APK", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             } else {
                                 Spacer(modifier = Modifier.height(10.dp))
-                                Button(
-                                    onClick = onDownloadUpdate,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Installer la mise à jour", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Button(
+                                        onClick = onDownloadUpdate,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("In-App", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onDownloadExternal,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Navigateur", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    }
                                 }
                             }
                         }

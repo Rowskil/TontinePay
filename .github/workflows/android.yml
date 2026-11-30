@@ -32,8 +32,8 @@ jobs:
         run: |
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
-          if [ -z "$VERSION_NAME" ]; then VERSION_NAME="1.7.0"; fi
-          if [ -z "$VERSION_CODE" ]; then VERSION_CODE="170"; fi
+          if [ -z "$VERSION_NAME" ]; then VERSION_NAME="1.7.1"; fi
+          if [ -z "$VERSION_CODE" ]; then VERSION_CODE="171"; fi
           echo "APP_VERSION=$VERSION_NAME" >> $GITHUB_ENV
           echo "APP_TAG=v$VERSION_NAME" >> $GITHUB_ENV
           echo "APP_CODE=$VERSION_CODE" >> $GITHUB_ENV
@@ -121,14 +121,35 @@ jobs:
           echo "Synchronizing release ${{ env.APP_TAG }} to Firestore system/app_update..."
           TIMESTAMP=$(date +%s%3N)
           DOWNLOAD_URL="https://github.com/Rowskil/TontinePay/releases/download/${{ env.APP_TAG }}/TontinePay-${{ env.APP_TAG }}.apk"
-          curl -s -X PATCH "https://firestore.googleapis.com/v1/projects/gen-lang-client-0307028175/databases/ai-studio-android-tontinep-a33f464e-ffdf-4a50-ad0b-29089a35f3ff/documents/system/app_update?updateMask.fieldPaths=latestVersion&updateMask.fieldPaths=versionCode&updateMask.fieldPaths=downloadUrl&updateMask.fieldPaths=sha256&updateMask.fieldPaths=updatedAt&key=AIzaSyBeLxke57idgPk7Byhrcd78ffpaPSTu7HY" \
+          RELEASE_PAGE_URL="https://github.com/Rowskil/TontinePay/releases/tag/${{ env.APP_TAG }}"
+          RELEASE_NOTES="Version ${{ env.APP_TAG }} compilée et publiée sur GitHub Releases (SHA-256 vérifié)."
+          NOTIF_DOC_ID="app_update_announcement_${{ env.APP_TAG }}"
+          NOTIF_DOC_ID="${NOTIF_DOC_ID//./_}"
+
+          curl -s -X PATCH "https://firestore.googleapis.com/v1/projects/gen-lang-client-0307028175/databases/ai-studio-android-tontinep-a33f464e-ffdf-4a50-ad0b-29089a35f3ff/documents/system/app_update?updateMask.fieldPaths=latestVersion&updateMask.fieldPaths=versionCode&updateMask.fieldPaths=downloadUrl&updateMask.fieldPaths=releasePageUrl&updateMask.fieldPaths=releaseNotes&updateMask.fieldPaths=sha256&updateMask.fieldPaths=updatedAt&key=AIzaSyBeLxke57idgPk7Byhrcd78ffpaPSTu7HY" \
             -H "Content-Type: application/json" \
             -d '{
               "fields": {
                 "latestVersion": {"stringValue": "'"${{ env.APP_TAG }}"'"},
                 "versionCode": {"integerValue": "'"${{ env.APP_CODE }}"'"},
                 "downloadUrl": {"stringValue": "'"$DOWNLOAD_URL"'"},
+                "releasePageUrl": {"stringValue": "'"$RELEASE_PAGE_URL"'"},
+                "releaseNotes": {"stringValue": "'"$RELEASE_NOTES"'"},
                 "sha256": {"stringValue": "'"${{ env.APK_SHA256 }}"'"},
                 "updatedAt": {"integerValue": "'"$TIMESTAMP"'"}
               }
-            }' || echo "Firestore sync request finished."
+            }' || echo "Firestore app_update sync request finished."
+
+          curl -s -X PATCH "https://firestore.googleapis.com/v1/projects/gen-lang-client-0307028175/databases/ai-studio-android-tontinep-a33f464e-ffdf-4a50-ad0b-29089a35f3ff/documents/notifications/${NOTIF_DOC_ID}?key=AIzaSyBeLxke57idgPk7Byhrcd78ffpaPSTu7HY" \
+            -H "Content-Type: application/json" \
+            -d '{
+              "fields": {
+                "userId": {"stringValue": "ALL"},
+                "tontineId": {"stringValue": ""},
+                "type": {"stringValue": "SYSTEM"},
+                "title": {"stringValue": "🚀 Mise à jour '"${{ env.APP_TAG }}"' disponible"},
+                "message": {"stringValue": "Une nouvelle version '"${{ env.APP_TAG }}"' de TontinePay est prête au téléchargement (in-app ou via navigateur)."},
+                "timestamp": {"integerValue": "'"$TIMESTAMP"'"},
+                "isRead": {"booleanValue": false}
+              }
+            }' || echo "Firestore release notification broadcast finished."

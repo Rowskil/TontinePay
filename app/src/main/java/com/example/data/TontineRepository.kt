@@ -29,14 +29,17 @@ class TontineRepository(
     val allUsers: List<User> get() = _users.value
     val usersFlow: StateFlow<List<User>> = _users.asStateFlow()
 
-    // App Update broadcast
-    private val _serverAppVersion = MutableStateFlow("v1.7.0")
+    // App Update broadcast (read-only from CI / GitHub Releases)
+    private val _serverAppVersion = MutableStateFlow("v${com.example.BuildConfig.VERSION_NAME}")
     val serverAppVersion: StateFlow<String> = _serverAppVersion.asStateFlow()
 
-    private val _serverDownloadUrl = MutableStateFlow("https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.7.0.apk")
+    private val _serverDownloadUrl = MutableStateFlow("")
     val serverDownloadUrl: StateFlow<String> = _serverDownloadUrl.asStateFlow()
 
-    private val _serverReleaseNotes = MutableStateFlow("Version 1.7.0 : Administration continue à tout moment, rappels automatiques (mi-mois, J-7, J-1, cotisants en attente), mise en exergue du bénéficiaire et déclenchement manuel des tours.")
+    private val _serverReleasePageUrl = MutableStateFlow("https://github.com/Rowskil/TontinePay/releases")
+    val serverReleasePageUrl: StateFlow<String> = _serverReleasePageUrl.asStateFlow()
+
+    private val _serverReleaseNotes = MutableStateFlow("")
     val serverReleaseNotes: StateFlow<String> = _serverReleaseNotes.asStateFlow()
 
     // Current logged in user (null on clean first launch until onboarding account creation)
@@ -121,64 +124,33 @@ class TontineRepository(
         }
     }
 
-    private fun isNewerOrEqualVersion(candidate: String, existing: String): Boolean {
-        val cleanCand = candidate.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
-        val cleanExist = existing.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
-        for (i in 0 until maxOf(cleanCand.size, cleanExist.size)) {
-            val c = cleanCand.getOrElse(i) { 0 }
-            val e = cleanExist.getOrElse(i) { 0 }
-            if (c > e) return true
-            if (c < e) return false
-        }
-        return true
-    }
-
     private fun initFirestoreRealtimeListeners(fs: FirebaseFirestore) {
-        // Synchronize v1.7.0 to system/app_update only if remote is older or absent (never downgrade a newer release)
-        val appUpdateRef = fs.collection("system").document("app_update")
-        appUpdateRef.get().addOnSuccessListener { docSnap ->
-            val remoteVer = docSnap.getString("latestVersion") ?: "v0.0.0"
-            if (!docSnap.exists() || isNewerOrEqualVersion("v1.7.0", remoteVer)) {
-                val updatePayload = hashMapOf<String, Any>(
-                    "latestVersion" to "v1.7.0",
-                    "versionCode" to 170,
-                    "releaseNotes" to "Version 1.7.0 : Administration continue à tout moment, rappels automatiques (mi-mois, J-7, J-1, cotisants en attente), mise en exergue du bénéficiaire et déclenchement manuel des tours.",
-                    "downloadUrl" to "https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.7.0.apk",
-                    "updatedAt" to System.currentTimeMillis()
-                )
-                appUpdateRef.set(updatePayload, SetOptions.merge())
-            }
-        }
-
-        // Broadcast to general notifications collection so that all older versions receive v1.7.0 alert
-        val updateNotifDoc = fs.collection("notifications").document("app_update_announcement_v1_7_0")
-        updateNotifDoc.get().addOnSuccessListener { docSnap ->
-            if (!docSnap.exists()) {
-                val notifData = hashMapOf<String, Any>(
-                    "userId" to "ALL",
-                    "tontineId" to "",
-                    "type" to "SYSTEM",
-                    "title" to "🚀 Mise à jour v1.7.0 disponible",
-                    "message" to "La nouvelle version v1.7.0 de TontinePay est disponible : administration continue, rappels automatiques (mi-mois, J-7, J-1), mise en exergue du bénéficiaire et déclenchement manuel des tours !",
-                    "timestamp" to System.currentTimeMillis(),
-                    "isRead" to false
-                )
-                updateNotifDoc.set(notifData)
-            }
-        }
-
+        // Listen to system/app_update (updated exclusively by CI after GitHub Release creation or verified GitHub API check)
         fs.collection("system").document("app_update").addSnapshotListener { snapshot, error ->
             if (error != null) {
                 Log.w("TontineRepository", "app_update listener error", error)
                 return@addSnapshotListener
             }
             if (snapshot != null && snapshot.exists()) {
-                val ver = snapshot.getString("latestVersion") ?: "v1.7.0"
-                val url = snapshot.getString("downloadUrl") ?: "https://github.com/Rowskil/TontinePay/releases/latest/download/TontinePay-v1.7.0.apk"
-                val notes = snapshot.getString("releaseNotes") ?: ""
-                _serverAppVersion.value = ver
-                _serverDownloadUrl.value = url
-                _serverReleaseNotes.value = notes
+                val ver = snapshot.getString("latestVersion")?.trim().orEmpty()
+                val url = snapshot.getString("downloadUrl")?.trim().orEmpty()
+                val notes = snapshot.getString("releaseNotes")?.trim().orEmpty()
+                val pageUrl = snapshot.getString("releasePageUrl")?.trim().orEmpty()
+                if (ver.isNotBlank()) {
+                    _serverAppVersion.value = AppUpdateHelper.normalizeTag(ver)
+                }
+                if (url.isNotBlank()) {
+                    _serverDownloadUrl.value = url
+                }
+                if (notes.isNotBlank()) {
+                    _serverReleaseNotes.value = notes
+                }
+                if (pageUrl.isNotBlank()) {
+                    _serverReleasePageUrl.value = pageUrl
+                } else if (ver.isNotBlank()) {
+                    val normTag = AppUpdateHelper.normalizeTag(ver)
+                    _serverReleasePageUrl.value = "https://github.com/Rowskil/TontinePay/releases/tag/$normTag"
+                }
             }
         }
 
@@ -479,11 +451,13 @@ class TontineRepository(
                 }.sortedByDescending { it.timestamp }
 
                 val currentUserId = _currentUser.value?.id
+                val installedVer = "v${com.example.BuildConfig.VERSION_NAME}"
                 if (currentUserId != null) {
                     val previousIds = _notifications.value.map { it.id }.toSet()
                     val newlyArrived = cloudNotifs.filter {
                         (it.userId == currentUserId || it.userId == "ALL" || it.userId.isEmpty()) &&
                         !it.isRead &&
+                        AppUpdateHelper.isUpdateNotificationRelevant(it.id, installedVer) &&
                         (it.id !in previousIds || sessionManager?.isNotificationDispatched(it.id) == false)
                     }
                     newlyArrived.forEach { notif ->
@@ -502,19 +476,32 @@ class TontineRepository(
         firestore?.collection("system")?.document("app_update")?.update("downloadUrl", trimmed)
     }
 
-    fun syncServerUpdate(latestVersion: String, downloadUrl: String, releaseNotes: String) {
+    fun syncServerUpdate(
+        latestVersion: String,
+        downloadUrl: String,
+        releaseNotes: String,
+        releasePageUrl: String = ""
+    ) {
         val trimmedUrl = downloadUrl.trim()
-        val trimmedVer = latestVersion.trim()
-        _serverAppVersion.value = trimmedVer
+        val trimmedVer = AppUpdateHelper.normalizeTag(latestVersion)
+        val trimmedPageUrl = releasePageUrl.trim().ifBlank {
+            if (trimmedVer.isNotBlank()) "https://github.com/Rowskil/TontinePay/releases/tag/$trimmedVer"
+            else "https://github.com/Rowskil/TontinePay/releases"
+        }
+        if (trimmedVer.isNotBlank()) _serverAppVersion.value = trimmedVer
         if (trimmedUrl.isNotBlank()) _serverDownloadUrl.value = trimmedUrl
         if (releaseNotes.isNotBlank()) _serverReleaseNotes.value = releaseNotes
+        _serverReleasePageUrl.value = trimmedPageUrl
+
+        val payload = hashMapOf<String, Any>(
+            "latestVersion" to trimmedVer,
+            "downloadUrl" to trimmedUrl,
+            "releaseNotes" to releaseNotes,
+            "releasePageUrl" to trimmedPageUrl,
+            "updatedAt" to System.currentTimeMillis()
+        )
         firestore?.collection("system")?.document("app_update")?.set(
-            hashMapOf(
-                "latestVersion" to trimmedVer,
-                "downloadUrl" to trimmedUrl,
-                "releaseNotes" to releaseNotes,
-                "updatedAt" to System.currentTimeMillis()
-            ),
+            payload,
             SetOptions.merge()
         )
     }

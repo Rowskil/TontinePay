@@ -2,17 +2,20 @@ package com.example.ui
 
 import android.app.Activity
 import android.app.Application
-import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.R
+import com.example.data.AppUpdateHelper
 import com.example.data.GeminiVisionService
 import com.example.data.SessionManager
 import com.example.data.TontineRepository
@@ -31,7 +34,10 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
 sealed interface OcrScanUiState {
@@ -184,15 +190,7 @@ class TontineViewModel @JvmOverloads constructor(
     }
 
     private fun isNewerVersion(serverVer: String, currentVer: String): Boolean {
-        val cleanServer = serverVer.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
-        val cleanCurrent = currentVer.removePrefix("v").split(".").mapNotNull { it.toIntOrNull() }
-        for (i in 0 until maxOf(cleanServer.size, cleanCurrent.size)) {
-            val s = cleanServer.getOrElse(i) { 0 }
-            val c = cleanCurrent.getOrElse(i) { 0 }
-            if (s > c) return true
-            if (s < c) return false
-        }
-        return false
+        return AppUpdateHelper.isNewerVersion(serverVer, currentVer)
     }
 
     private val _currentAppVersion = MutableStateFlow("v${com.example.BuildConfig.VERSION_NAME}")
@@ -216,7 +214,14 @@ class TontineViewModel @JvmOverloads constructor(
     private val _isUpdateReadyToRestart = MutableStateFlow(false)
     val isUpdateReadyToRestart: StateFlow<Boolean> = _isUpdateReadyToRestart.asStateFlow()
 
+    private val _updateStatusMessage = MutableStateFlow<String?>(null)
+    val updateStatusMessage: StateFlow<String?> = _updateStatusMessage.asStateFlow()
+
+    private var downloadedApkFile: File? = null
+
     val serverDownloadUrl: StateFlow<String> = repository.serverDownloadUrl
+    val serverReleasePageUrl: StateFlow<String> = repository.serverReleasePageUrl
+    val serverReleaseNotes: StateFlow<String> = repository.serverReleaseNotes
 
     private val _showDownloadConfigModal = MutableStateFlow(false)
     val showDownloadConfigModal: StateFlow<Boolean> = _showDownloadConfigModal.asStateFlow()
@@ -371,13 +376,17 @@ class TontineViewModel @JvmOverloads constructor(
         acts.filter { it.tontineId == id }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // Notifications for current user
+    // Notifications for current user (excluding update announcements for versions already installed)
     val userNotifications: StateFlow<List<AppNotification>> = combine(
         repository.notifications,
-        currentUser
-    ) { notifs, user ->
+        currentUser,
+        _currentAppVersion
+    ) { notifs, user, installedVer ->
         if (user == null) emptyList()
-        else notifs.filter { it.userId == user.id || it.userId == "ALL" || it.userId.isEmpty() }
+        else notifs.filter { notif ->
+            (notif.userId == user.id || notif.userId == "ALL" || notif.userId.isEmpty()) &&
+                AppUpdateHelper.isUpdateNotificationRelevant(notif.id, installedVer)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val unreadNotificationsCount: StateFlow<Int> = userNotifications.map { list ->
@@ -720,79 +729,201 @@ class TontineViewModel @JvmOverloads constructor(
         _activeSlotMemberId.value = memberId
     }
 
+    private data class GitHubReleaseInfo(
+        val tag: String,
+        val apkUrl: String,
+        val htmlUrl: String,
+        val notes: String
+    )
+
+    private fun buildUpdateHttpClient(): OkHttpClient {
+        return OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+
+    private fun fetchLatestGitHubRelease(client: OkHttpClient): GitHubReleaseInfo? {
+        fun parseReleaseJson(json: JSONObject): GitHubReleaseInfo? {
+            if (json.optBoolean("draft", false)) return null
+            val gitTag = json.optString("tag_name").trim()
+            if (gitTag.isBlank()) return null
+            val normTag = AppUpdateHelper.normalizeTag(gitTag)
+            val htmlUrl = json.optString("html_url").trim().ifBlank {
+                "https://github.com/Rowskil/TontinePay/releases/tag/$normTag"
+            }
+            val notes = json.optString("body").trim()
+            var apkUrl = ""
+            val assets = json.optJSONArray("assets")
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = asset.optString("browser_download_url").trim()
+                        break
+                    }
+                }
+            }
+            if (apkUrl.isBlank()) {
+                apkUrl = "https://github.com/Rowskil/TontinePay/releases/download/$normTag/TontinePay-$normTag.apk"
+            }
+            return GitHubReleaseInfo(tag = normTag, apkUrl = apkUrl, htmlUrl = htmlUrl, notes = notes)
+        }
+
+        // 1. Try /releases/latest first
+        try {
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/Rowskil/TontinePay/releases/latest")
+                .header("Accept", "application/vnd.github.v3+json")
+                .header("User-Agent", "TontinePay-Android")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val bodyStr = resp.body?.string()
+                    if (!bodyStr.isNullOrBlank()) {
+                        parseReleaseJson(JSONObject(bodyStr))?.let { return it }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("TontineViewModel", "GitHub /releases/latest check failed: ${e.message}")
+        }
+
+        // 2. Fallback to /releases?per_page=5
+        try {
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/Rowskil/TontinePay/releases?per_page=5")
+                .header("Accept", "application/vnd.github.v3+json")
+                .header("User-Agent", "TontinePay-Android")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val bodyStr = resp.body?.string()
+                    if (!bodyStr.isNullOrBlank()) {
+                        val arr = JSONArray(bodyStr)
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            parseReleaseJson(obj)?.let { return it }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("TontineViewModel", "GitHub /releases list check failed: ${e.message}")
+        }
+        return null
+    }
+
+    private fun isUrlReachable(client: OkHttpClient, url: String): Boolean {
+        if (url.isBlank()) return false
+        return try {
+            val req = Request.Builder()
+                .url(url)
+                .head()
+                .header("User-Agent", "TontinePay-Android")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                resp.isSuccessful
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun checkForServerUpdate(onComplete: ((Boolean) -> Unit)? = null) {
         viewModelScope.launch {
             _isCheckingUpdate.value = true
-            val current = _currentAppVersion.value
+            _updateStatusMessage.value = null
+            val current = "v${com.example.BuildConfig.VERSION_NAME}"
+            _currentAppVersion.value = current
             var serverVer = current
             var downloadUrl = repository.serverDownloadUrl.value
             var releaseNotes = repository.serverReleaseNotes.value
+            var releasePageUrl = repository.serverReleasePageUrl.value
 
             // 1. Check cached or latest version in Firestore
+            var firestoreReachable = false
             try {
                 val doc = repository.firestore?.collection("system")?.document("app_update")?.get()?.await()
                 if (doc != null && doc.exists()) {
-                    serverVer = doc.getString("latestVersion") ?: current
-                    downloadUrl = doc.getString("downloadUrl") ?: downloadUrl
-                    releaseNotes = doc.getString("releaseNotes") ?: releaseNotes
+                    firestoreReachable = true
+                    doc.getString("latestVersion")?.trim()?.takeIf { it.isNotBlank() }?.let {
+                        serverVer = AppUpdateHelper.normalizeTag(it)
+                    }
+                    doc.getString("downloadUrl")?.trim()?.takeIf { it.isNotBlank() }?.let {
+                        downloadUrl = it
+                    }
+                    doc.getString("releaseNotes")?.trim()?.takeIf { it.isNotBlank() }?.let {
+                        releaseNotes = it
+                    }
+                    doc.getString("releasePageUrl")?.trim()?.takeIf { it.isNotBlank() }?.let {
+                        releasePageUrl = it
+                    }
                 }
             } catch (e: Exception) {
                 Log.w("TontineViewModel", "Could not fetch app_update from Firestore: ${e.message}")
             }
 
             // 2. Direct upstream check on GitHub Releases API
+            var githubInfo: GitHubReleaseInfo? = null
+            var firestoreUrlReachable = true
             withContext(Dispatchers.IO) {
-                try {
-                    val client = OkHttpClient.Builder()
-                        .connectTimeout(5, TimeUnit.SECONDS)
-                        .readTimeout(8, TimeUnit.SECONDS)
-                        .build()
-                    val req = Request.Builder()
-                        .url("https://api.github.com/repos/Rowskil/TontinePay/releases/latest")
-                        .header("Accept", "application/vnd.github.v3+json")
-                        .header("User-Agent", "TontinePay-Android")
-                        .build()
-                    val resp = client.newCall(req).execute()
-                    if (resp.isSuccessful) {
-                        val bodyStr = resp.body?.string()
-                        if (!bodyStr.isNullOrBlank()) {
-                            val json = JSONObject(bodyStr)
-                            val gitTag = json.optString("tag_name").trim()
-                            val gitBody = json.optString("body").trim()
-                            var gitApkUrl = ""
-                            val assets = json.optJSONArray("assets")
-                            if (assets != null) {
-                                for (i in 0 until assets.length()) {
-                                    val asset = assets.optJSONObject(i)
-                                    val name = asset?.optString("name") ?: ""
-                                    if (name.endsWith(".apk", ignoreCase = true)) {
-                                        gitApkUrl = asset.optString("browser_download_url")
-                                        break
-                                    }
-                                }
+                val client = buildUpdateHttpClient()
+                githubInfo = fetchLatestGitHubRelease(client)
+                val info = githubInfo
+                if (info != null) {
+                    val comparisonWithServer = AppUpdateHelper.compareVersions(info.tag, serverVer)
+                    when {
+                        comparisonWithServer > 0 -> {
+                            // GitHub has a newer published release than Firestore
+                            serverVer = info.tag
+                            downloadUrl = info.apkUrl
+                            releasePageUrl = info.htmlUrl
+                            if (info.notes.isNotBlank()) releaseNotes = info.notes
+                            repository.syncServerUpdate(serverVer, downloadUrl, releaseNotes, releasePageUrl)
+                        }
+                        comparisonWithServer == 0 -> {
+                            // Same version: ensure the download URL matches the live GitHub asset
+                            if (info.apkUrl.isNotBlank() && info.apkUrl != downloadUrl) {
+                                downloadUrl = info.apkUrl
+                                releasePageUrl = info.htmlUrl
+                                repository.syncServerUpdate(serverVer, downloadUrl, releaseNotes, releasePageUrl)
+                            } else {
+                                releasePageUrl = info.htmlUrl
                             }
-                            if (gitApkUrl.isBlank() && gitTag.isNotBlank()) {
-                                gitApkUrl = "https://github.com/Rowskil/TontinePay/releases/download/$gitTag/TontinePay-$gitTag.apk"
-                            }
-
-                            if (gitTag.isNotBlank() && (isNewerVersion(gitTag, current) || isNewerVersion(gitTag, serverVer))) {
-                                serverVer = gitTag
-                                if (gitApkUrl.isNotBlank()) downloadUrl = gitApkUrl
-                                if (gitBody.isNotBlank()) releaseNotes = gitBody
-
-                                // Instruct Firestore in realtime with the new release
-                                repository.syncServerUpdate(gitTag, downloadUrl, releaseNotes)
+                        }
+                        else -> {
+                            // Firestore reports a version newer than GitHub's latest release.
+                            // Verify its APK URL actually exists; if 404, don't advertise an unpublished APK!
+                            firestoreUrlReachable = isUrlReachable(client, downloadUrl)
+                            if (!firestoreUrlReachable) {
+                                Log.w("TontineViewModel", "Firestore version $serverVer APK returned non-2xx; using published GitHub release ${info.tag}")
+                                serverVer = info.tag
+                                downloadUrl = info.apkUrl
+                                releasePageUrl = info.htmlUrl
+                                if (info.notes.isNotBlank()) releaseNotes = info.notes
+                                repository.syncServerUpdate(serverVer, downloadUrl, releaseNotes, releasePageUrl)
                             }
                         }
                     }
-                } catch (e: Exception) {
-                    Log.w("TontineViewModel", "GitHub API release check skipped: ${e.message}")
+                } else if (isNewerVersion(serverVer, current) && downloadUrl.isNotBlank()) {
+                    firestoreUrlReachable = isUrlReachable(client, downloadUrl)
                 }
+            }
+
+            if (!firestoreReachable && githubInfo == null) {
+                _updateStatusMessage.value = "Impossible de joindre GitHub ou Firestore. Vérifiez votre connexion."
             }
 
             _latestServerVersion.value = serverVer
             val hasNew = isNewerVersion(serverVer, current)
             _isUpdateAvailable.value = hasNew
+            if (hasNew && downloadUrl.isNotBlank()) {
+                repository.syncServerUpdate(serverVer, downloadUrl, releaseNotes, releasePageUrl)
+            }
             _isCheckingUpdate.value = false
             onComplete?.invoke(hasNew)
         }
@@ -802,65 +933,246 @@ class TontineViewModel @JvmOverloads constructor(
         _isUpdateAvailable.value = false
     }
 
+    private fun resolveApkOutputFile(context: Context, versionTag: String): File {
+        val safeVer = AppUpdateHelper.normalizeTag(versionTag).ifBlank { "latest" }
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val extDownloads = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+        val baseDir = if (extDownloads != null) {
+            extDownloads
+        } else {
+            File(context.filesDir, "updates")
+        }
+        if (!baseDir.exists()) baseDir.mkdirs()
+        return File(baseDir, "TontinePay-$safeVer.apk")
+    }
+
     fun downloadAndApplyUpdate(context: Context? = null, onComplete: () -> Unit = {}) {
         viewModelScope.launch {
-            val rawUrl = repository.serverDownloadUrl.value.trim()
-            if (rawUrl.isBlank() || rawUrl.contains("europe-west2.run.app")) {
-                // If it is the default placeholder or empty, prompt the user/admin to configure the real APK URL
-                _showDownloadConfigModal.value = true
+            if (context == null) {
+                onComplete()
+                return@launch
+            }
+            if (_isDownloadingUpdate.value) {
+                Toast.makeText(context, "Téléchargement déjà en cours...", Toast.LENGTH_SHORT).show()
                 onComplete()
                 return@launch
             }
 
+            _updateStatusMessage.value = null
+            _isUpdateReadyToRestart.value = false
             _isDownloadingUpdate.value = true
             _updateProgress.value = 0f
-            for (step in 1..10) {
-                delay(80)
-                _updateProgress.value = step / 10f
+
+            var targetVer = _latestServerVersion.value
+            var rawUrl = repository.serverDownloadUrl.value.trim()
+            var fallbackPageUrl = repository.serverReleasePageUrl.value.trim()
+                .ifBlank { "https://github.com/Rowskil/TontinePay/releases" }
+
+            val downloadResult: Result<File> = withContext(Dispatchers.IO) {
+                try {
+                    val client = buildUpdateHttpClient()
+                    // Resolve live GitHub asset if current URL is blank, placeholder, or unreachable
+                    if (rawUrl.isBlank() || rawUrl.contains("europe-west2.run.app") || !rawUrl.endsWith(".apk", ignoreCase = true) || !isUrlReachable(client, rawUrl)) {
+                        val gh = fetchLatestGitHubRelease(client)
+                        if (gh != null) {
+                            targetVer = gh.tag
+                            rawUrl = gh.apkUrl
+                            fallbackPageUrl = gh.htmlUrl
+                            repository.syncServerUpdate(gh.tag, gh.apkUrl, gh.notes, gh.htmlUrl)
+                        }
+                    }
+
+                    if (rawUrl.isBlank()) {
+                        return@withContext Result.failure(IllegalStateException("Lien APK indisponible sur GitHub Releases."))
+                    }
+
+                    val req = Request.Builder()
+                        .url(rawUrl)
+                        .header("User-Agent", "TontinePay-Android")
+                        .build()
+
+                    client.newCall(req).execute().use { resp ->
+                        if (!resp.isSuccessful) {
+                            return@withContext Result.failure(
+                                IllegalStateException("Fichier APK introuvable sur le serveur (HTTP ${resp.code}).")
+                            )
+                        }
+                        val body = resp.body
+                            ?: return@withContext Result.failure(IllegalStateException("Réponse vide du serveur."))
+
+                        val destFile = resolveApkOutputFile(context, targetVer)
+                        val partFile = File(destFile.parentFile, "${destFile.name}.part")
+                        if (partFile.exists()) partFile.delete()
+                        if (destFile.exists()) destFile.delete()
+
+                        val totalBytes = body.contentLength()
+                        var downloadedBytes = 0L
+                        val buffer = ByteArray(16 * 1024)
+
+                        body.byteStream().use { input ->
+                            FileOutputStream(partFile).use { output ->
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    output.write(buffer, 0, read)
+                                    downloadedBytes += read
+                                    if (totalBytes > 0L) {
+                                        _updateProgress.value = (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 0.99f)
+                                    } else {
+                                        // Unknown content-length: smooth asymptotic progress
+                                        val approx = 1f - 1f / (1f + downloadedBytes / 2_000_000f)
+                                        _updateProgress.value = approx.coerceIn(0.05f, 0.95f)
+                                    }
+                                }
+                                output.flush()
+                            }
+                        }
+
+                        // Verify ZIP/APK magic header ('P','K') and minimum reasonable size
+                        val header = ByteArray(2)
+                        val validMagic = partFile.length() > 50_000L && partFile.inputStream().use { it.read(header) == 2 && header[0] == 0x50.toByte() && header[1] == 0x4B.toByte() }
+                        if (!validMagic) {
+                            partFile.delete()
+                            return@withContext Result.failure(
+                                IllegalStateException("Le fichier téléchargé n'est pas un APK valide.")
+                            )
+                        }
+
+                        if (!partFile.renameTo(destFile)) {
+                            partFile.copyTo(destFile, overwrite = true)
+                            partFile.delete()
+                        }
+                        _updateProgress.value = 1f
+                        Result.success(destFile)
+                    }
+                } catch (e: Exception) {
+                    Log.e("TontineViewModel", "APK download error", e)
+                    Result.failure(e)
+                }
             }
+
+            _latestServerVersion.value = targetVer
             _isDownloadingUpdate.value = false
 
-            if (context != null) {
-                if (rawUrl.endsWith(".apk", ignoreCase = true)) {
-                    try {
-                        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-                        if (dm != null) {
-                            val request = DownloadManager.Request(Uri.parse(rawUrl))
-                                .setTitle("TontinePay-${_latestServerVersion.value}.apk")
-                                .setDescription("Téléchargement de la mise à jour TontinePay")
-                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                .setAllowedOverMetered(true)
-                                .setAllowedOverRoaming(true)
-                                .setDestinationInExternalPublicDir(
-                                    Environment.DIRECTORY_DOWNLOADS,
-                                    "TontinePay-${_latestServerVersion.value}.apk"
-                                )
-                            dm.enqueue(request)
-                            Toast.makeText(context, "Téléchargement de l'APK lancé (vérifiez vos notifications Android)", Toast.LENGTH_LONG).show()
-                        }
-                    } catch (e: Exception) {
-                        openBrowserUrl(context, rawUrl)
-                    }
-                } else {
-                    openBrowserUrl(context, rawUrl)
-                }
+            downloadResult.onSuccess { apkFile ->
+                downloadedApkFile = apkFile
+                _isUpdateReadyToRestart.value = true
+                _updateStatusMessage.value = "APK téléchargé (${apkFile.name}). Prêt à installer."
+                Toast.makeText(context, "Téléchargement terminé ! Lancement de l'installation...", Toast.LENGTH_SHORT).show()
+                installDownloadedApk(context)
+            }.onFailure { err ->
+                _updateProgress.value = 0f
+                _isUpdateReadyToRestart.value = false
+                val msg = err.message ?: "Échec du téléchargement in-app."
+                _updateStatusMessage.value = "$msg Utilisez le téléchargement via navigateur ci-dessous."
+                Toast.makeText(context, "$msg Ouverture via navigateur...", Toast.LENGTH_LONG).show()
+                openBrowserUrl(context, fallbackPageUrl)
             }
             onComplete()
         }
     }
 
-    private fun openBrowserUrl(context: Context, url: String) {
+    fun openExternalDownload(context: Context) {
+        viewModelScope.launch {
+            _updateStatusMessage.value = null
+            var targetUrl = repository.serverDownloadUrl.value.trim()
+            val pageFallback = repository.serverReleasePageUrl.value.trim()
+                .ifBlank { "https://github.com/Rowskil/TontinePay/releases" }
+
+            val resolvedUrl = withContext(Dispatchers.IO) {
+                val client = buildUpdateHttpClient()
+                if (targetUrl.isNotBlank() && isUrlReachable(client, targetUrl)) {
+                    targetUrl
+                } else {
+                    val gh = fetchLatestGitHubRelease(client)
+                    if (gh != null) {
+                        _latestServerVersion.value = gh.tag
+                        repository.syncServerUpdate(gh.tag, gh.apkUrl, gh.notes, gh.htmlUrl)
+                        if (isUrlReachable(client, gh.apkUrl)) gh.apkUrl else gh.htmlUrl
+                    } else {
+                        pageFallback
+                    }
+                }
+            }
+
+            openBrowserUrl(context, resolvedUrl)
+        }
+    }
+
+    fun installDownloadedApk(context: Context) {
+        val apkFile = downloadedApkFile
+            ?: resolveApkOutputFile(context, _latestServerVersion.value).takeIf { it.exists() }
+        if (apkFile == null || !apkFile.exists()) {
+            _isUpdateReadyToRestart.value = false
+            downloadAndApplyUpdate(context)
+            return
+        }
+
         try {
-            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                _updateStatusMessage.value = "Autorisez l'installation d'apps inconnues pour TontinePay, puis appuyez sur « Installer l'APK »."
+                Toast.makeText(
+                    context,
+                    "Autorisez l'installation depuis cette source pour TontinePay, puis revenez appuyer sur Installer.",
+                    Toast.LENGTH_LONG
+                ).show()
+                val settingsIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(settingsIntent)
+                return
+            }
+
+            val apkUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(installIntent)
+        } catch (e: Exception) {
+            Log.e("TontineViewModel", "Failed to launch APK installer", e)
+            Toast.makeText(context, "Impossible de lancer l'installeur Android. Ouverture dans le navigateur...", Toast.LENGTH_LONG).show()
+            openExternalDownload(context)
+        }
+    }
+
+    private fun openBrowserUrl(context: Context, url: String) {
+        val cleanUrl = url.trim().ifBlank { "https://github.com/Rowskil/TontinePay/releases" }
+        try {
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(browserIntent)
         } catch (e: Exception) {
-            Log.w("TontineViewModel", "Could not open URL: ${e.message}")
+            Log.w("TontineViewModel", "Direct browser VIEW failed, trying chooser: ${e.message}")
+            try {
+                val fallbackIntent = Intent.createChooser(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(cleanUrl)),
+                    "Télécharger TontinePay"
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(fallbackIntent)
+            } catch (e2: Exception) {
+                Log.e("TontineViewModel", "Could not open URL: ${e2.message}")
+                Toast.makeText(context, "Aucun navigateur disponible pour ouvrir $cleanUrl", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     fun restartAppAfterUpdate(context: Context? = null) {
+        if (context != null && downloadedApkFile?.exists() == true) {
+            installDownloadedApk(context)
+            return
+        }
         _isUpdateReadyToRestart.value = false
         _isUpdateAvailable.value = false
         _currentAppVersion.value = sessionManager.getAppliedVersion()

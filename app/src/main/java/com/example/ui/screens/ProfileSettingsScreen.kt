@@ -53,8 +53,10 @@ fun ProfileSettingsScreen(
     displayMode: DisplayMode = DisplayMode.SYSTEM,
     isDarkMode: Boolean = false,
     accentTheme: AccentTheme = AccentTheme.EMERALD,
-    currentAppVersion: String = "v1.5.0",
-    latestServerVersion: String = "v1.5.0",
+    currentAppVersion: String = "v1.7.1",
+    latestServerVersion: String = "v1.7.1",
+    serverReleaseNotes: String = "",
+    updateStatusMessage: String? = null,
     isCheckingUpdate: Boolean = false,
     isUpdateAvailable: Boolean = false,
     isDownloadingUpdate: Boolean = false,
@@ -62,6 +64,7 @@ fun ProfileSettingsScreen(
     isUpdateReadyToRestart: Boolean = false,
     onCheckForUpdate: () -> Unit = {},
     onDownloadUpdate: () -> Unit = {},
+    onDownloadExternal: () -> Unit = {},
     onRestartApp: () -> Unit = {},
     onSelectDisplayMode: (DisplayMode) -> Unit = {},
     onToggleDarkMode: (Boolean) -> Unit = {},
@@ -717,10 +720,21 @@ fun ProfileSettingsScreen(
                         if (isUpdateAvailable) {
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "✨ Nouveautés : Gestion avancée des parts multiples indépendantes, optimisation de l'analyse OCR et stabilité.",
+                                text = serverReleaseNotes.ifBlank {
+                                    "Une nouvelle version ($latestServerVersion) de TontinePay est prête à être téléchargée et installée."
+                                },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 11.sp
                             )
+                            if (!updateStatusMessage.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = updateStatusMessage,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                             if (isDownloadingUpdate) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 LinearProgressIndicator(
@@ -733,7 +747,7 @@ fun ProfileSettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Téléchargement de la mise à jour... ${(updateProgress * 100).toInt()}%",
+                                    text = "Téléchargement de l'APK... ${(updateProgress * 100).toInt()}%",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -743,11 +757,25 @@ fun ProfileSettingsScreen(
                                     onClick = onRestartApp,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("install_downloaded_apk_button")
                                 ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Redémarrer pour appliquer ($latestServerVersion)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Installer l'APK ($latestServerVersion)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = onDownloadExternal,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("download_update_external_button")
+                                ) {
+                                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Télécharger via navigateur", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             } else {
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -755,19 +783,56 @@ fun ProfileSettingsScreen(
                                     onClick = onDownloadUpdate,
                                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                     shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("download_update_inapp_button")
                                 ) {
                                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Installer la mise à jour ($latestServerVersion)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Télécharger & installer ($latestServerVersion)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = onDownloadExternal,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("download_update_external_button")
+                                ) {
+                                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Télécharger via navigateur (Externe)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            TextButton(
+                                onClick = onCheckForUpdate,
+                                enabled = !isCheckingUpdate && !isDownloadingUpdate,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("recheck_update_button")
+                            ) {
+                                Text(
+                                    text = if (isCheckingUpdate) "Actualisation..." else "Actualiser le statut",
+                                    fontSize = 12.sp
+                                )
+                            }
                         } else {
+                            if (!updateStatusMessage.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = updateStatusMessage,
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 11.sp
+                                )
+                            }
                             Spacer(modifier = Modifier.height(10.dp))
                             OutlinedButton(
                                 onClick = onCheckForUpdate,
                                 enabled = !isCheckingUpdate,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("check_update_button"),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 if (isCheckingUpdate) {
