@@ -979,8 +979,8 @@ class TontineRepository(
             id = "act_" + UUID.randomUUID().toString().take(8),
             tontineId = tontineId,
             type = ActivityType.PAYMENT_SUBMITTED,
-            title = "Cotisation soumise",
-            description = "$effectiveSenderName a envoyé son reçu ${extractedData.provider} ($amount $currency) pour validation.",
+            title = "Paiement envoyé",
+            description = "$effectiveSenderName a transmis son reçu ${extractedData.provider} (${FormatUtils.formatAmount(amount, currency)}).",
             timestamp = System.currentTimeMillis()
         )
         _activities.update { listOf(act) + it }
@@ -989,8 +989,8 @@ class TontineRepository(
         triggerNotification(
             userId = receiverId,
             type = NotificationType.VALIDATION,
-            title = "Nouveau paiement reçu",
-            message = "$effectiveSenderName a déposé une preuve de cotisation (${amount.toInt()} $currency). Cliquez pour valider.",
+            title = "Paiement à confirmer",
+            message = "$effectiveSenderName a envoyé ${FormatUtils.formatAmount(amount, currency)}. Vérifiez votre solde puis confirmez.",
             tontineId = tontineId
         )
 
@@ -1063,8 +1063,8 @@ class TontineRepository(
             id = "act_" + UUID.randomUUID().toString().take(8),
             tontineId = tontineId,
             type = ActivityType.PAYMENT_VALIDATED,
-            title = "Cotisation validée ✓",
-            description = "${txn.receiverName} a confirmé la réception des ${txn.amount.toInt()} ${txn.currency} de ${txn.senderName}.",
+            title = "Paiement confirmé",
+            description = "${txn.receiverName} a confirmé la réception de ${FormatUtils.formatAmount(txn.amount, txn.currency)} de ${txn.senderName}.",
             timestamp = System.currentTimeMillis()
         )
         _activities.update { listOf(act) + it }
@@ -1073,8 +1073,8 @@ class TontineRepository(
         triggerNotification(
             userId = txn.senderId,
             type = NotificationType.VALIDATION,
-            title = "Cotisation validée !",
-            message = "Votre cotisation de ${txn.amount.toInt()} ${txn.currency} a été validée par ${txn.receiverName}.",
+            title = "Paiement confirmé",
+            message = "Votre part de ${FormatUtils.formatAmount(txn.amount, txn.currency)} a été confirmée par ${txn.receiverName}.",
             tontineId = tontineId
         )
 
@@ -1111,19 +1111,19 @@ class TontineRepository(
 
                 val payingCount = payingMembers.size
                 val calculatedGain = tontine.contributionAmount * payingCount
-                val exemptExplanation = if (tontine.isBeneficiaryExempt) " (receveur exempté, $payingCount cotisants)" else " ($payingCount cotisants)"
+                val exemptExplanation = if (tontine.isBeneficiaryExempt) " ($payingCount cotisants, bénéficiaire dispensé)" else " ($payingCount cotisants)"
                 val baseDueDate = currentCycle.dueDate.ifBlank { tontine.endDate }
                 val nextTurnEndDate = TontineDateHelper.advanceDate(baseDueDate, tontine.frequency)
                 val nextTurnStart = TontineDateHelper.formatTontineDate(System.currentTimeMillis())
 
                 if (nextBeneficiary != null) {
                     val nextBeneficiaryName = nextBeneficiary.getPartDisplayName(allMembers)
-                    val notifTitle = "🎉 Tour ${currentCycle.cycleNumber} terminé avec succès !"
-                    val notifMsg = "Tous les membres ont cotisé ! La cagnotte nette de ${"%,.0f".format(calculatedGain).replace(',', ' ')} ${tontine.currency}$exemptExplanation a été validée pour ${currentCycle.beneficiaryName}. Le tour #${currentCycle.cycleNumber + 1} place désormais $nextBeneficiaryName en exergue (échéance : $nextTurnEndDate)."
+                    val notifTitle = "Tour ${currentCycle.cycleNumber} bouclé !"
+                    val notifMsg = "La cagnotte de ${FormatUtils.formatAmount(calculatedGain, tontine.currency)}$exemptExplanation est complète pour ${currentCycle.beneficiaryName}. Place au tour #${currentCycle.cycleNumber + 1} : $nextBeneficiaryName (échéance : $nextTurnEndDate)."
 
                     allMembers.distinctBy { it.userId }.forEach { m ->
                         val personalTitle = if (m.userId == nextBeneficiary.userId) {
-                            "🌟 C'est votre tour ! (${tontine.name})"
+                            "C'est votre tour · ${tontine.name}"
                         } else notifTitle
                         triggerNotification(
                             userId = m.userId,
@@ -1240,18 +1240,18 @@ class TontineRepository(
 
                     val firstBeneficiary = effectiveMembers.firstOrNull()
                     val firstBeneficiaryName = firstBeneficiary?.getPartDisplayName(allMembers) ?: "Bénéficiaire"
-                    val notifTitle = "🏆 Cycle ${tontine.totalCycles} terminé ! Nouveau cycle"
+                    val notifTitle = "Cycle ${tontine.totalCycles} terminé · Nouveau cycle"
                     val notifMsg = if (tontine.autoRotation) {
-                        "Tous les membres ont reçu leur cagnotte ! Avec les tours automatiques, le Cycle $newCycleIndex démarre (Tour #1) avec $firstBeneficiaryName en exergue (échéance : $nextTurnEndDate)."
+                        "Tous les membres ont reçu leur cagnotte ! Nouveau cycle #$newCycleIndex lancé automatiquement : $firstBeneficiaryName ouvre le tour #1 (échéance : $nextTurnEndDate)."
                     } else {
-                        "Tous les membres de '${tontine.name}' ont reçu leur cagnotte ! Le Cycle $newCycleIndex démarre (Tour #1) avec $firstBeneficiaryName en exergue (échéance : $nextTurnEndDate)."
+                        "Tous les membres de '${tontine.name}' ont reçu leur cagnotte ! Nouveau cycle #$newCycleIndex : $firstBeneficiaryName ouvre le tour #1 (échéance : $nextTurnEndDate)."
                     }
 
                     allMembers.distinctBy { it.userId }.forEach { m ->
                         triggerNotification(
                             userId = m.userId,
                             type = NotificationType.PAYOUT_TURN,
-                            title = if (m.userId == firstBeneficiary?.userId) "🌟 C'est votre tour ! (${tontine.name})" else notifTitle,
+                            title = if (m.userId == firstBeneficiary?.userId) "C'est votre tour · ${tontine.name}" else notifTitle,
                             message = notifMsg,
                             tontineId = tontineId
                         )
@@ -1261,7 +1261,7 @@ class TontineRepository(
                         id = "act_" + UUID.randomUUID().toString().take(8),
                         tontineId = tontineId,
                         type = ActivityType.CYCLE_STARTED,
-                        title = "🏆 Fin du Cycle ${tontine.totalCycles} • Cycle $newCycleIndex : $firstBeneficiaryName",
+                        title = "Nouveau cycle #$newCycleIndex · $firstBeneficiaryName",
                         description = notifMsg,
                         timestamp = System.currentTimeMillis()
                     )
@@ -1673,8 +1673,8 @@ class TontineRepository(
             id = "act_" + UUID.randomUUID().toString().take(8),
             tontineId = tontineId,
             type = ActivityType.TONTINE_UPDATED,
-            title = "Paramètres mis à jour",
-            description = "L'administrateur a mis à jour les conditions : Cotisation ${amount.toInt()} $currency, période du $startDate au $endDate.",
+            title = "Conditions mises à jour",
+            description = "Nouvelles conditions : ${FormatUtils.formatAmount(amount, currency)} par part, du $startDate au $endDate.",
             timestamp = System.currentTimeMillis()
         )
         _activities.update { listOf(act) + it }
@@ -1697,8 +1697,8 @@ class TontineRepository(
             triggerNotification(
                 userId = member.userId,
                 type = NotificationType.SYSTEM,
-                title = "Paramètres modifiés : $name",
-                message = "L'administrateur a mis à jour la période ($startDate au $endDate) et la cotisation (${amount.toInt()} $currency).",
+                title = "Mise à jour · $name",
+                message = "Nouvelles conditions : ${FormatUtils.formatAmount(amount, currency)} par part, du $startDate au $endDate.",
                 tontineId = tontineId
             )
         }
@@ -1879,12 +1879,12 @@ class TontineRepository(
                 firestore.collection("tontines").document(tontineId).collection("cycles").document(resultCycle.id).set(cMap)
             }
 
-            val launchMsg = "🚀 Tour #1 déclenché par l'administrateur pour '${tontine.name}' ! Période : $todayFormatted au $dueFormatted. Bénéficiaire en exergue : $firstName."
+            val launchMsg = "Le tour #1 de '${tontine.name}' est ouvert du $todayFormatted au $dueFormatted. Bénéficiaire : $firstName."
             val act = ActivityItem(
                 id = "act_" + UUID.randomUUID().toString().take(8),
                 tontineId = tontineId,
                 type = ActivityType.CYCLE_STARTED,
-                title = "🚀 Tour #1 déclenché : $firstName",
+                title = "Tour #1 ouvert · $firstName",
                 description = launchMsg,
                 timestamp = System.currentTimeMillis()
             )
@@ -1906,7 +1906,7 @@ class TontineRepository(
                 triggerNotification(
                     userId = m.userId,
                     type = NotificationType.PAYOUT_TURN,
-                    title = if (m.userId == firstMember.userId) "🌟 C'est votre tour ! (${tontine.name})" else "🚀 Tour #1 déclenché : ${tontine.name}",
+                    title = if (m.userId == firstMember.userId) "C'est votre tour · ${tontine.name}" else "Tour #1 ouvert · ${tontine.name}",
                     message = launchMsg,
                     tontineId = tontineId
                 )
@@ -2011,16 +2011,16 @@ class TontineRepository(
         }
 
         val triggerMsg = if (isWrappingNewCycle) {
-            "🔄 Nouveau cycle (#$newCycleTotal • Tour #1) déclenché manuellement par l'administrateur ! Bénéficiaire en exergue : $nextBeneficiaryName (période : $newStartDate au $newEndDate)."
+            "Nouveau cycle (#$newCycleTotal) lancé : $nextBeneficiaryName ouvre le tour #1 du $newStartDate au $newEndDate."
         } else {
-            "⚡ Le Tour #$nextCycleNum de '${tontine.name}' a été déclenché par l'administrateur ! Bénéficiaire en exergue : $nextBeneficiaryName (période : $newStartDate au $newEndDate)."
+            "Le tour #$nextCycleNum de '${tontine.name}' est ouvert du $newStartDate au $newEndDate. Bénéficiaire : $nextBeneficiaryName."
         }
 
         val act = ActivityItem(
             id = "act_" + UUID.randomUUID().toString().take(8),
             tontineId = tontineId,
             type = ActivityType.CYCLE_STARTED,
-            title = "⚡ Tour #$nextCycleNum déclenché • $nextBeneficiaryName",
+            title = "Tour #$nextCycleNum ouvert · $nextBeneficiaryName",
             description = triggerMsg,
             timestamp = System.currentTimeMillis()
         )
@@ -2071,9 +2071,9 @@ class TontineRepository(
 
         effectiveMembers.distinctBy { it.userId }.forEach { member ->
             val personalTitle = if (member.userId == nextBeneficiary.userId) {
-                "🌟 C'est votre tour ! (${tontine.name})"
+                "C'est votre tour · ${tontine.name}"
             } else {
-                "⚡ Nouveau tour déclenché : ${tontine.name}"
+                "Nouveau tour · ${tontine.name}"
             }
             triggerNotification(
                 userId = member.userId,
@@ -2219,13 +2219,13 @@ class TontineRepository(
                 ))
         }
 
-        val launchMsg = "🚀 La tontine '${tontine.name}' vient d'être lancée ! Les cotisations pour le tour #1 (Bénéficiaire en exergue : $beneficiaryLabel) sont ouvertes."
+        val launchMsg = "La tontine '${tontine.name}' est lancée ! Les paiements du tour #1 (bénéficiaire : $beneficiaryLabel) sont ouverts."
 
         val act = ActivityItem(
             id = "act_" + UUID.randomUUID().toString().take(8),
             tontineId = tontineId,
             type = ActivityType.CYCLE_STARTED,
-            title = "🚀 Tontine lancée !",
+            title = "Tontine lancée",
             description = launchMsg,
             timestamp = System.currentTimeMillis()
         )

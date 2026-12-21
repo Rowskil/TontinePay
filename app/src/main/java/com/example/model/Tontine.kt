@@ -1,7 +1,7 @@
 package com.example.model
 
 enum class TontineFrequency(val labelFr: String) {
-    DAILY("Quotidien"),
+    DAILY("Quotidienne"),
     WEEKLY("Hebdomadaire"),
     BIWEEKLY("Bimensuelle"),
     MONTHLY("Mensuelle")

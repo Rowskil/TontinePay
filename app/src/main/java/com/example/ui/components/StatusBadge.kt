@@ -8,21 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import com.example.model.CotisationStatus
+import com.example.ui.icons.KeylineIcons
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.StatusPendingYellow
 import com.example.ui.theme.StatusUnpaidRed
@@ -33,36 +29,36 @@ fun StatusBadge(
     status: CotisationStatus,
     modifier: Modifier = Modifier
 ) {
-    val (bgColor, textColor, label, icon) = when (status) {
+    val (bgColor, textColor, label, iconRes) = when (status) {
         CotisationStatus.VALIDATED -> Quadruple(
-            StatusValidatedGreen.copy(alpha = 0.18f),
+            StatusValidatedGreen.copy(alpha = 0.16f),
             StatusValidatedGreen,
-            "Validé",
-            Icons.Default.Check
+            "Payé",
+            KeylineIcons.Check
         )
         CotisationStatus.PENDING -> Quadruple(
-            StatusPendingYellow.copy(alpha = 0.18f),
+            StatusPendingYellow.copy(alpha = 0.16f),
             StatusPendingYellow,
-            "En attente",
-            Icons.Default.HourglassTop
+            "En cours",
+            KeylineIcons.Hourglass
         )
         CotisationStatus.UNPAID -> Quadruple(
-            StatusUnpaidRed.copy(alpha = 0.18f),
+            StatusUnpaidRed.copy(alpha = 0.16f),
             StatusUnpaidRed,
-            "Non payé",
-            Icons.Default.Close
+            "À payer",
+            KeylineIcons.X
         )
         CotisationStatus.LATE_UNPAID -> Quadruple(
-            StatusUnpaidRed.copy(alpha = 0.25f),
+            StatusUnpaidRed.copy(alpha = 0.22f),
             StatusUnpaidRed,
-            "Retard (+Amende)",
-            Icons.Default.Warning
+            "En retard",
+            KeylineIcons.TriangleAlert
         )
         CotisationStatus.BENEFICIARY_EXEMPT -> Quadruple(
-            AmberGold.copy(alpha = 0.2f),
+            AmberGold.copy(alpha = 0.18f),
             AmberGold,
-            "Receveur (Exempté)",
-            Icons.Default.Star
+            "Bénéficiaire",
+            KeylineIcons.StarFill
         )
     }
 
@@ -74,7 +70,7 @@ fun StatusBadge(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(id = iconRes),
                 contentDescription = null,
                 tint = textColor,
                 modifier = Modifier.size(12.dp)
@@ -84,7 +80,9 @@ fun StatusBadge(
                 text = label,
                 color = textColor,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

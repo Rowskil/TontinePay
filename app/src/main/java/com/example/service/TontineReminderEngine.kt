@@ -1,5 +1,6 @@
 package com.example.service
 
+import com.example.data.FormatUtils
 import com.example.data.SessionManager
 import com.example.data.TontineDateHelper
 import com.example.model.*
@@ -70,7 +71,7 @@ object TontineReminderEngine {
                 ?: tontine.nextTurnBeneficiaryName
                 ?: allMembers.sortedBy { it.payoutOrder }.firstOrNull()?.getPartDisplayName(allMembers)
                 ?: "Bénéficiaire"
-            val amountLabel = "${tontine.contributionAmount.toInt()} ${tontine.currency}"
+            val amountLabel = FormatUtils.formatAmount(tontine.contributionAmount, tontine.currency)
 
             // 1. Rappel de milieu de mois (autour du 15 du mois) selon la date de tour définie
             if (dayOfMonth in 14..16) {
@@ -82,8 +83,8 @@ object TontineReminderEngine {
                             userId = userId,
                             tontineId = tontine.id,
                             type = NotificationType.DEADLINE,
-                            title = "📅 Rappel de mi-mois : ${tontine.name}",
-                            message = "Point de mi-mois pour '${tontine.name}' : le prochain tour (#$turnNum) est fixé au $turnDateStr. Bénéficiaire : $beneficiaryLabel (Cotisation : $amountLabel)."
+                            title = "Rappel mi-mois · ${tontine.name}",
+                            message = "Le tour #$turnNum est prévu le $turnDateStr pour $beneficiaryLabel ($amountLabel par part)."
                         )
                     )
                 }
@@ -100,8 +101,8 @@ object TontineReminderEngine {
                             userId = userId,
                             tontineId = tontine.id,
                             type = NotificationType.DEADLINE,
-                            title = "⏳ Dans une semaine : ${tontine.name}",
-                            message = "Le tour #$turnNum de '${tontine.name}' aura lieu dans $daysUntilTurn jours (le $turnDateStr). Bénéficiaire : $beneficiaryLabel."
+                            title = "Dans une semaine · ${tontine.name}",
+                            message = "Le tour #$turnNum a lieu dans $daysUntilTurn jours (le $turnDateStr). Bénéficiaire : $beneficiaryLabel."
                         )
                     )
                 }
@@ -118,8 +119,8 @@ object TontineReminderEngine {
                             userId = userId,
                             tontineId = tontine.id,
                             type = NotificationType.DEADLINE,
-                            title = "🔔 Demain c'est le tour ! (${tontine.name})",
-                            message = "La veille du tour #$turnNum : échéance demain ($turnDateStr) pour '${tontine.name}'. Bénéficiaire : $beneficiaryLabel."
+                            title = "Échéance demain · ${tontine.name}",
+                            message = "Dernier jour demain ($turnDateStr) pour le tour #$turnNum de $beneficiaryLabel."
                         )
                     )
                 }
@@ -170,8 +171,8 @@ object TontineReminderEngine {
                                     userId = userId,
                                     tontineId = tontine.id,
                                     type = NotificationType.DEADLINE,
-                                    title = "💳 Cotisation en attente : ${tontine.name}",
-                                    message = "Rappel ciblé$slotLabel : votre cotisation de $amountLabel pour le Tour #${activeCycle.cycleNumber} (période ${tontine.startDate} au $turnDateStr) n'a pas encore été enregistrée."
+                                    title = "Part à régler · ${tontine.name}",
+                                    message = "Votre part$slotLabel de $amountLabel pour le tour #${activeCycle.cycleNumber} est attendue d'ici le $turnDateStr."
                                 )
                             )
                         }

@@ -5,11 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.HourglassEmpty
-import androidx.compose.material.icons.filled.MonetizationOn
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,12 +14,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.FormatUtils
 import com.example.model.Tontine
 import com.example.model.TontineCycle
 import com.example.model.User
+import com.example.ui.icons.KeylineIcons
 import com.example.ui.theme.*
 
 @Composable
@@ -85,7 +83,7 @@ fun BeneficiaryHeader(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.HourglassEmpty,
+                                    painter = painterResource(KeylineIcons.HourglassHalf),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(14.dp)
@@ -109,7 +107,7 @@ fun BeneficiaryHeader(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Icon(
-                                    Icons.Default.Star,
+                                    painter = painterResource(KeylineIcons.StarFill),
                                     contentDescription = null,
                                     tint = AmberGold,
                                     modifier = Modifier.size(14.dp)
@@ -128,7 +126,7 @@ fun BeneficiaryHeader(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Default.CalendarToday,
+                            painter = painterResource(KeylineIcons.Calendar),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(13.dp)
@@ -174,7 +172,7 @@ fun BeneficiaryHeader(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isBeneficiary) "Vous êtes le Bénéficiaire !" else "Bénéficiaire du tour",
+                            text = if (isBeneficiary) "C'est votre tour de recevoir !" else "Bénéficiaire de ce tour",
                             color = if (isBeneficiary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = if (isBeneficiary) FontWeight.Bold else FontWeight.Normal
@@ -186,7 +184,7 @@ fun BeneficiaryHeader(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Mobile Money: ${cycle.beneficiaryPhone}",
+                            text = "Mobile Money · ${cycle.beneficiaryPhone}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
@@ -197,10 +195,11 @@ fun BeneficiaryHeader(
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
-                                    text = "⏭️ Prochain à recevoir : $nextBeneficiaryName",
+                                    text = "Prochain tour : $nextBeneficiaryName",
                                     color = MaterialTheme.colorScheme.primary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -218,12 +217,12 @@ fun BeneficiaryHeader(
                 ) {
                     Column {
                         Text(
-                            text = "Cagnotte collectée",
+                            text = "Collecté",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                         Text(
-                            text = "${"%,.0f".format(cycle.potCollected).replace(',', ' ')} ${cycle.currency}",
+                            text = FormatUtils.formatAmount(cycle.potCollected, cycle.currency),
                             color = MaterialTheme.colorScheme.primary,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Black
@@ -232,12 +231,12 @@ fun BeneficiaryHeader(
 
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "Objectif total",
+                            text = "Cagnotte prévue",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
                         Text(
-                            text = "${"%,.0f".format(cycle.potExpected).replace(',', ' ')} ${cycle.currency}",
+                            text = FormatUtils.formatAmount(cycle.potExpected, cycle.currency),
                             color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
@@ -273,13 +272,13 @@ fun BeneficiaryHeader(
                             .testTag("action_validate_received_button")
                     ) {
                         Icon(
-                            Icons.Default.MonetizationOn,
+                            painter = painterResource(KeylineIcons.CircleDollar),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Valider $pendingValidationCount cotisation(s) reçue(s)",
+                            text = "Confirmer $pendingValidationCount paiement${if (pendingValidationCount > 1) "s" else ""}",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )

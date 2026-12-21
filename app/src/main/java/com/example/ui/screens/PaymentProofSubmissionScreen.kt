@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -16,9 +18,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.*
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -121,8 +120,7 @@ fun PaymentProofSubmissionScreen(
                         modifier = Modifier.testTag("ocr_back_button")
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Retour",
+                            painter = painterResource(KeylineIcons.ArrowLeft), contentDescription = "Retour",
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -153,7 +151,7 @@ fun PaymentProofSubmissionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "NB : Veillez ajouter les frais de retrait pour les dépôts Mobile Money 🫶",
+                            text = "Pensez à inclure les frais de retrait lors d'un envoi Mobile Money.",
                             color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -208,12 +206,11 @@ fun PaymentProofSubmissionScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        when {
-                                            method.isCash -> Icons.Default.Payments
-                                            method.id == "orange_money" -> Icons.Default.PhoneIphone
-                                            else -> Icons.AutoMirrored.Filled.ReceiptLong
-                                        },
-                                        contentDescription = null,
+                                        painter = painterResource(when {
+                                            method.isCash -> KeylineIcons.Banknote
+                                            method.id == "orange_money" -> KeylineIcons.Smartphone
+                                            else -> KeylineIcons.Receipt
+                                        }), contentDescription = null,
                                         tint = if (method.id == "mtn_momo") Color.Black else Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -250,15 +247,14 @@ fun PaymentProofSubmissionScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.AccountBalanceWallet,
-                            contentDescription = null,
+                            painter = painterResource(KeylineIcons.Wallet), contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Bénéficiaire à payer : ${cycle?.beneficiaryName ?: "Receveur du tour"}",
+                                text = "Bénéficiaire à payer : ${cycle?.beneficiaryName ?: "Bénéficiaire du tour"}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -300,7 +296,7 @@ fun PaymentProofSubmissionScreen(
                             .fillMaxWidth()
                             .testTag("submit_cash_request_button")
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painter = painterResource(KeylineIcons.Send), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Envoyer la requête (Espèces en main)",
@@ -326,7 +322,7 @@ fun PaymentProofSubmissionScreen(
                             .fillMaxWidth()
                             .testTag("import_receipt_button")
                     ) {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painter = painterResource(KeylineIcons.ImagePlus), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (selectedBitmap == null) "Importer une image ou un reçu" else "Remplacer l'image du reçu",
@@ -404,7 +400,7 @@ fun PaymentProofSubmissionScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Warning, contentDescription = null, tint = StatusUnpaidRed)
+                                    Icon(painter = painterResource(KeylineIcons.TriangleAlert), contentDescription = null, tint = StatusUnpaidRed)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Doublon Détecté (Anti-Fraude)",
@@ -440,7 +436,7 @@ fun PaymentProofSubmissionScreen(
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.ErrorOutline, contentDescription = null, tint = StatusUnpaidRed)
+                                    Icon(painter = painterResource(KeylineIcons.CircleAlert), contentDescription = null, tint = StatusUnpaidRed)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Analyse OCR non concluante",
@@ -523,8 +519,7 @@ fun PaymentProofSubmissionScreen(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
-                                            if (isAllCriteriaConforme) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                                            contentDescription = null,
+                                            painter = painterResource(if (isAllCriteriaConforme) KeylineIcons.CircleCheck else KeylineIcons.CircleX), contentDescription = null,
                                             tint = if (isAllCriteriaConforme) StatusValidatedGreen else StatusUnpaidRed,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -611,7 +606,7 @@ fun PaymentProofSubmissionScreen(
                                         .height(48.dp)
                                         .testTag("submit_receipt_confirmation_button")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Send), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = "Envoyer la preuve de paiement",
@@ -656,8 +651,7 @@ private fun CriterionCheckCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        if (isConforme) Icons.Default.CheckCircle else Icons.Default.Cancel,
-                        contentDescription = null,
+                        painter = painterResource(if (isConforme) KeylineIcons.CircleCheck else KeylineIcons.CircleX), contentDescription = null,
                         tint = if (isConforme) StatusValidatedGreen else StatusUnpaidRed,
                         modifier = Modifier.size(16.dp)
                     )

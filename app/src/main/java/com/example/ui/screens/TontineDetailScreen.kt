@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -22,11 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.filled.Message
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,6 +41,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.FormatUtils
 import com.example.model.*
 import com.example.ui.MemberCotisationStatus
 import com.example.ui.components.AppDatePickerModal
@@ -163,51 +161,34 @@ fun TontineDetailScreen(
                         modifier = Modifier.testTag("detail_back_button")
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Retour",
+                            painter = painterResource(KeylineIcons.ArrowLeft), contentDescription = "Retour",
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
                 },
                 actions = {
-                    // Admin settings button if admin
                     if (isAdmin) {
+                        // Admins: QR Invite and Leave Tontine live inside Paramètres de la Tontine
                         IconButton(
                             onClick = { showAdminSettingsDialog = true },
                             modifier = Modifier.testTag("action_admin_settings_button")
                         ) {
                             Icon(
-                                Icons.Default.Tune,
-                                contentDescription = "Paramètres du groupe (Admin)",
+                                painter = painterResource(KeylineIcons.Sliders), contentDescription = "Paramètres de la tontine",
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
-                    }
-
-                    // QR Code / Share Invite button (Feedback B.7: Admin only)
-                    if (isAdmin) {
+                    } else {
+                        // Non-admins: keep direct Leave Tontine button in top bar
                         IconButton(
-                            onClick = { showInviteDialog = true },
-                            modifier = Modifier.testTag("action_invite_button")
+                            onClick = { showLeaveDialog = true },
+                            modifier = Modifier.testTag("action_leave_tontine_button")
                         ) {
                             Icon(
-                                Icons.Default.QrCode,
-                                contentDescription = "Inviter & QR Code",
-                                tint = MaterialTheme.colorScheme.onBackground
+                                painter = painterResource(KeylineIcons.LogOut), contentDescription = "Quitter la tontine",
+                                tint = MaterialTheme.colorScheme.error
                             )
                         }
-                    }
-
-                    // Leave Tontine button (Feedback C.1)
-                    IconButton(
-                        onClick = { showLeaveDialog = true },
-                        modifier = Modifier.testTag("action_leave_tontine_button")
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "Quitter la tontine",
-                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -264,8 +245,7 @@ fun TontineDetailScreen(
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.HourglassTop,
-                                        contentDescription = null,
+                                        painter = painterResource(KeylineIcons.Hourglass), contentDescription = null,
                                         tint = AmberGold,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -310,14 +290,13 @@ fun TontineDetailScreen(
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.Star,
-                                        contentDescription = null,
+                                        painter = painterResource(KeylineIcons.StarFill), contentDescription = null,
                                         tint = AmberGold,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Bénéficiaire du tour (Receveur)",
+                                        text = "C'est votre tour de recevoir",
                                         color = AmberGold,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
@@ -342,8 +321,7 @@ fun TontineDetailScreen(
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
-                                        if (isValidated) Icons.Default.CheckCircle else Icons.Default.HourglassTop,
-                                        contentDescription = null,
+                                        painter = painterResource(if (isValidated) KeylineIcons.CircleCheck else KeylineIcons.Hourglass), contentDescription = null,
                                         tint = if (isValidated) StatusValidatedGreen else AmberGold,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -370,13 +348,12 @@ fun TontineDetailScreen(
                                     .testTag("action_submit_payment_proof_button")
                             ) {
                                 Icon(
-                                    Icons.Default.FileUpload,
-                                    contentDescription = null,
+                                    painter = painterResource(KeylineIcons.Upload), contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Déposer une preuve",
+                                    text = "Payer ma cotisation",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp
                                 )
@@ -396,8 +373,7 @@ fun TontineDetailScreen(
                                     .testTag("action_receiver_validation_button")
                             ) {
                                 Icon(
-                                    Icons.Default.VerifiedUser,
-                                    contentDescription = null,
+                                    painter = painterResource(KeylineIcons.ShieldCheck), contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -444,8 +420,7 @@ fun TontineDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        Icons.Default.Badge,
-                                        contentDescription = null,
+                                        painter = painterResource(KeylineIcons.IdCard), contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -486,14 +461,13 @@ fun TontineDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        Icons.Default.Badge,
-                                        contentDescription = null,
+                                        painter = painterResource(KeylineIcons.IdCard), contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Part active (1 part)",
+                                        text = "Votre part (1)",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -505,9 +479,9 @@ fun TontineDetailScreen(
                                 contentPadding = PaddingValues(horizontal = 6.dp),
                                 modifier = Modifier.testTag("action_add_slot_button")
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(painter = painterResource(KeylineIcons.Plus), contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(2.dp))
-                                Text("Ajouter un nom", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("Nommer ma part", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -528,7 +502,7 @@ fun TontineDetailScreen(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.PendingActions, contentDescription = null, tint = AmberGold, modifier = Modifier.size(20.dp))
+                                Icon(painter = painterResource(KeylineIcons.Clock), contentDescription = null, tint = AmberGold, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "Demandes en attente d'approbation (${pendingMembers.size})",
@@ -620,8 +594,7 @@ fun TontineDetailScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
-                                    Icons.Default.CalendarMonth,
-                                    contentDescription = null,
+                                    painter = painterResource(KeylineIcons.CalendarDays), contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -651,7 +624,7 @@ fun TontineDetailScreen(
                                 modifier = Modifier.clickable { showModifyPeriodDialog = true }
                             ) {
                                 Text(
-                                    text = "Modifier dates",
+                                    text = "Ajuster",
                                     color = MaterialTheme.colorScheme.primary,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
@@ -692,14 +665,13 @@ fun TontineDetailScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        Icons.Default.AdminPanelSettings,
-                                        contentDescription = null,
+                                        painter = painterResource(KeylineIcons.ShieldCog), contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Administration du groupe",
+                                        text = "Gestion du groupe",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onSurface
@@ -731,10 +703,10 @@ fun TontineDetailScreen(
                                         .weight(1f)
                                         .testTag("admin_trigger_turn_button")
                                 ) {
-                                    Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Bolt), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (tontine.isEffectivelyPending) "Déclencher Tour #1" else "Déclencher un tour",
+                                        text = if (tontine.isEffectivelyPending) "Lancer le tour #1" else "Nouveau tour",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
@@ -749,10 +721,10 @@ fun TontineDetailScreen(
                                         .weight(1f)
                                         .testTag("admin_modify_period_button")
                                 ) {
-                                    Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.CalendarClock), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Modifier période",
+                                        text = "Ajuster les dates",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
@@ -773,10 +745,10 @@ fun TontineDetailScreen(
                                         .weight(1f)
                                         .testTag("admin_remind_unpaid_button")
                                 ) {
-                                    Icon(Icons.Default.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.BellRing), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "Relancer impayés",
+                                        text = "Rappeler les retards",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
@@ -791,7 +763,7 @@ fun TontineDetailScreen(
                                         .weight(1f)
                                         .testTag("admin_open_settings_button")
                                 ) {
-                                    Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Sliders), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "Paramètres",
@@ -822,7 +794,7 @@ fun TontineDetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "NB : Veillez ajouter les frais de retrait pour les dépôts Mobile Money 🫶",
+                                text = "Pensez à inclure les frais de retrait lors d'un envoi Mobile Money.",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -843,20 +815,20 @@ fun TontineDetailScreen(
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("Matrice", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                        icon = { Icon(Icons.Default.GridOn, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        text = { Text("Suivi", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                        icon = { Icon(painter = painterResource(KeylineIcons.Grid), contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         text = { Text("Ordre", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                        icon = { Icon(Icons.Default.FormatListNumbered, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        icon = { Icon(painter = painterResource(KeylineIcons.ListOrdered), contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                     Tab(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
-                        text = { Text("Fil Groupe", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
-                        icon = { Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        text = { Text("Activité", fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                        icon = { Icon(painter = painterResource(KeylineIcons.Message), contentDescription = null, modifier = Modifier.size(16.dp)) }
                     )
                 }
             }
@@ -1008,8 +980,7 @@ fun TontineDetailScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            Icons.Default.DragHandle,
-                                            contentDescription = "Glisser ou toucher pour réordonner",
+                                            painter = painterResource(KeylineIcons.GripVertical), contentDescription = "Glisser ou toucher pour réordonner",
                                             tint = if (isBeingDragged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                                             modifier = Modifier.size(24.dp)
                                         )
@@ -1100,23 +1071,44 @@ fun TontineDetailScreen(
                                     },
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
-                                    Text(
-                                        text = when {
-                                            isPassed -> "✓ Encaissé"
-                                            isCurrentBeneficiary -> "🌟 En cours"
-                                            isNextBeneficiarySlot -> "⏭️ Suivant"
-                                            else -> "À venir"
-                                        },
-                                        color = when {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                    ) {
+                                        val statusTint = when {
                                             isPassed -> StatusValidatedGreen
                                             isCurrentBeneficiary -> AmberGold
                                             isNextBeneficiarySlot -> MaterialTheme.colorScheme.primary
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                    )
+                                        }
+                                        val badgeIcon = when {
+                                            isPassed -> KeylineIcons.Check
+                                            isCurrentBeneficiary -> KeylineIcons.StarFill
+                                            else -> null
+                                        }
+                                        if (badgeIcon != null) {
+                                            Icon(
+                                                painter = painterResource(badgeIcon),
+                                                contentDescription = null,
+                                                tint = statusTint,
+                                                modifier = Modifier.size(11.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = when {
+                                                isPassed -> "Encaissé"
+                                                isCurrentBeneficiary -> "En cours"
+                                                isNextBeneficiarySlot -> "Suivant"
+                                                else -> "À venir"
+                                            },
+                                            color = statusTint,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
 
                                 // 5. Secondary Admin actions (Co-Admin toggle and Delete part)
@@ -1133,8 +1125,7 @@ fun TontineDetailScreen(
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(
-                                                    if (member.role == MemberRole.CO_ADMIN) Icons.Default.Shield else Icons.Default.Security,
-                                                    contentDescription = if (member.role == MemberRole.CO_ADMIN) "Retirer Co-Admin" else "Désigner Co-Admin",
+                                                    painter = painterResource(if (member.role == MemberRole.CO_ADMIN) KeylineIcons.ShieldCheck else KeylineIcons.Shield), contentDescription = if (member.role == MemberRole.CO_ADMIN) "Retirer Co-Admin" else "Désigner Co-Admin",
                                                     tint = if (member.role == MemberRole.CO_ADMIN) AmberGold else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -1149,8 +1140,7 @@ fun TontineDetailScreen(
                                                 modifier = Modifier.size(28.dp)
                                             ) {
                                                 Icon(
-                                                    Icons.Default.DeleteOutline,
-                                                    contentDescription = "Supprimer la part",
+                                                    painter = painterResource(KeylineIcons.Bin), contentDescription = "Supprimer la part",
                                                     tint = StatusUnpaidRed,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -1173,9 +1163,9 @@ fun TontineDetailScreen(
                                     contentColor = MaterialTheme.colorScheme.primary
                                 )
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(painter = painterResource(KeylineIcons.Plus), contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Ajouter un membre à la rotation", fontWeight = FontWeight.SemiBold)
+                                Text("Ajouter un membre", fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -1185,13 +1175,13 @@ fun TontineDetailScreen(
                     // Fil d'actualité en direct
                     item {
                         Text(
-                            text = "Fil d'actualité en direct",
+                            text = "Activité du groupe",
                             color = MaterialTheme.colorScheme.onBackground,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Mises à jour automatiques des cotisations, validations et modifications de calendrier.",
+                            text = "Suivez en temps réel les paiements, confirmations et changements de dates.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
@@ -1231,37 +1221,37 @@ fun TontineDetailScreen(
                                         ActivityType.PAYMENT_VALIDATED -> Triple(
                                             StatusValidatedGreen.copy(alpha = 0.15f),
                                             StatusValidatedGreen,
-                                            Icons.Default.CheckCircle
+                                            KeylineIcons.CircleCheck
                                         )
                                         ActivityType.PAYMENT_SUBMITTED -> Triple(
                                             AmberGold.copy(alpha = 0.15f),
                                             AmberGold,
-                                            Icons.Default.FileUpload
+                                            KeylineIcons.Upload
                                         )
                                         ActivityType.PAYMENT_REJECTED -> Triple(
                                             StatusUnpaidRed.copy(alpha = 0.15f),
                                             StatusUnpaidRed,
-                                            Icons.Default.Cancel
+                                            KeylineIcons.CircleX
                                         )
                                         ActivityType.MEMBER_JOINED -> Triple(
                                             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                             MaterialTheme.colorScheme.primary,
-                                            Icons.Default.PersonAdd
+                                            KeylineIcons.UserPlus
                                         )
                                         ActivityType.CYCLE_STARTED -> Triple(
                                             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                             MaterialTheme.colorScheme.primary,
-                                            Icons.Default.RestartAlt
+                                            KeylineIcons.RotateCcw
                                         )
                                         ActivityType.SYSTEM_ALERT -> Triple(
                                             AmberGold.copy(alpha = 0.15f),
                                             AmberGold,
-                                            Icons.Default.NotificationsActive
+                                            KeylineIcons.BellRing
                                         )
                                         ActivityType.TONTINE_UPDATED -> Triple(
                                             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                             MaterialTheme.colorScheme.primary,
-                                            Icons.Default.EditNote
+                                            KeylineIcons.FilePen
                                         )
                                     }
 
@@ -1272,30 +1262,32 @@ fun TontineDetailScreen(
                                             .background(badgeBg),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
+                                        Icon(painter = painterResource(icon), contentDescription = null, tint = iconColor, modifier = Modifier.size(18.dp))
                                     }
 
                                     Spacer(modifier = Modifier.width(10.dp))
 
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = activity.title,
+                                            text = FormatUtils.polishLegacyMessage(activity.title),
                                             color = MaterialTheme.colorScheme.onSurface,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
-                                            text = activity.description,
+                                            text = FormatUtils.polishLegacyMessage(activity.description),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             fontSize = 11.sp
                                         )
                                     }
 
-                                    val diffMin = ((System.currentTimeMillis() - activity.timestamp) / 60000).coerceAtLeast(1)
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "${diffMin}m",
+                                        text = FormatUtils.formatRelativeTime(activity.timestamp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 10.sp
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -1311,7 +1303,7 @@ fun TontineDetailScreen(
     }
 
     // Admin Settings Modal Bottom Sheet (Feedback B.1, B.3 & B.5)
-    if (showAdminSettingsDialog) {
+    if (showAdminSettingsDialog && isAdmin) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var editName by remember { mutableStateOf(tontine.name) }
         var editDescription by remember { mutableStateOf(tontine.description) }
@@ -1360,8 +1352,7 @@ fun TontineDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.Tune,
-                            contentDescription = null,
+                            painter = painterResource(KeylineIcons.Sliders), contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
                         )
@@ -1374,12 +1365,45 @@ fun TontineDetailScreen(
                         )
                         Spacer(modifier = Modifier.weight(1f))
                         IconButton(onClick = { showAdminSettingsDialog = false }) {
-                            Icon(Icons.Default.Close, contentDescription = "Fermer")
+                            Icon(painter = painterResource(KeylineIcons.X), contentDescription = "Fermer")
                         }
                     }
                 }
 
-                // Nom & Description
+                // Inviter & QR Code (Admin only — moved from top bar into settings)
+                if (isAdmin) {
+                    item {
+                        OutlinedButton(
+                            onClick = {
+                                showAdminSettingsDialog = false
+                                showInviteDialog = true
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("action_invite_button")
+                        ) {
+                            Icon(
+                                painter = painterResource(KeylineIcons.QrCode),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Inviter des membres & QR Code",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+
+                // Nom & Description (Admin only)
+                if (isAdmin) {
                 item {
                     OutlinedTextField(
                         value = editName,
@@ -1423,22 +1447,38 @@ fun TontineDetailScreen(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         TontineFrequency.entries.forEach { freq ->
                             val isSel = editFrequency == freq
-                            FilterChip(
-                                selected = isSel,
-                                onClick = {
-                                    editFrequency = freq
-                                    HapticHelper.triggerLightClick(context, haptic)
-                                },
-                                label = { Text(freq.labelFr, fontSize = 11.sp) },
-                                modifier = Modifier.weight(1f)
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = if (isSel) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        editFrequency = freq
+                                        HapticHelper.triggerLightClick(context, haptic)
+                                    }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = freq.labelFr,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1462,15 +1502,14 @@ fun TontineDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    Icons.Default.CalendarMonth,
-                                    contentDescription = null,
+                                    painter = painterResource(KeylineIcons.CalendarDays), contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Date de début de la période",
+                                        text = "Début du tour",
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1482,7 +1521,7 @@ fun TontineDetailScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Modifier 📅",
+                                    text = "Changer",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -1506,15 +1545,14 @@ fun TontineDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
-                                    Icons.Default.Event,
-                                    contentDescription = null,
+                                    painter = painterResource(KeylineIcons.CalendarClock), contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Date de fin / échéance du tour",
+                                        text = "Date limite de paiement",
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1526,7 +1564,7 @@ fun TontineDetailScreen(
                                     )
                                 }
                                 Text(
-                                    text = "Modifier 📅",
+                                    text = "Changer",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -1553,13 +1591,13 @@ fun TontineDetailScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Exemption du bénéficiaire",
+                                    text = "Bénéficiaire dispensé",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (editBeneficiaryExempt) "Le receveur ne cotise pas à son propre tour." else "Tous les membres cotisent obligatoirement.",
+                                    text = if (editBeneficiaryExempt) "Le bénéficiaire ne verse pas sa part à son propre tour." else "Tous les membres cotisent à chaque tour, bénéficiaire inclus.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp
@@ -1576,7 +1614,7 @@ fun TontineDetailScreen(
                     }
                 }
 
-                // Tours automatiques (Modifiable à tout moment - Feedback 1)
+                // Rotation automatique (Modifiable à tout moment)
                 item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -1593,13 +1631,13 @@ fun TontineDetailScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Tours automatiques",
+                                    text = "Rotation automatique",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (editAutoRotation) "Rotation automatique de l'ordre au prochain cycle." else "Ordre de passage fixe (modifiable manuellement à tout moment).",
+                                    text = if (editAutoRotation) "L'ordre des bénéficiaires tourne automatiquement après chaque tour." else "L'ordre reste fixe, modifiable à tout moment.",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp
@@ -1616,12 +1654,12 @@ fun TontineDetailScreen(
                     }
                 }
 
-                // Amende de retard
+                // Pénalité de retard
                 item {
                     OutlinedTextField(
                         value = editPenalty,
                         onValueChange = { editPenalty = it },
-                        label = { Text("Amende de retard (${tontine.currency})") },
+                        label = { Text("Pénalité de retard (${tontine.currency})") },
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -1647,7 +1685,7 @@ fun TontineDetailScreen(
                                 .bounceClick()
                                 .testTag("launch_tontine_now_button")
                         ) {
-                            Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(KeylineIcons.Rocket), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Lancer la tontine immédiatement 🚀", fontWeight = FontWeight.Bold)
                         }
@@ -1687,9 +1725,35 @@ fun TontineDetailScreen(
                             .height(50.dp)
                             .bounceClick()
                     ) {
-                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(painter = painterResource(KeylineIcons.Save), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Enregistrer les modifications", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("Enregistrer", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                }
+                } // end if (isAdmin)
+
+                // Quitter la tontine (moved from top bar into Tontine Settings, accessible to all members)
+                item {
+                    OutlinedButton(
+                        onClick = {
+                            showAdminSettingsDialog = false
+                            showLeaveDialog = true
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("action_leave_tontine_button")
+                    ) {
+                        Icon(
+                            painter = painterResource(KeylineIcons.LogOut),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Quitter la tontine", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
 
@@ -1708,7 +1772,7 @@ fun TontineDetailScreen(
                                 .fillMaxWidth()
                                 .testTag("delete_tontine_button")
                         ) {
-                            Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(painter = painterResource(KeylineIcons.BinX), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Supprimer ce groupe de tontine", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
@@ -1794,7 +1858,7 @@ fun TontineDetailScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(painter = painterResource(KeylineIcons.ArrowUp), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Monter")
                         }
@@ -1812,7 +1876,7 @@ fun TontineDetailScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(painter = painterResource(KeylineIcons.ArrowDown), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Descendre")
                         }
@@ -1980,6 +2044,12 @@ fun TontineDetailScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            Text(
+                                text = "Partagez ce code ou ce lien pour que vos proches rejoignent le groupe en un geste.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
                             QRCodeView(data = joinUrl, size = 180.dp)
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -2004,8 +2074,7 @@ fun TontineDetailScreen(
                                         modifier = Modifier.size(28.dp)
                                     ) {
                                         Icon(
-                                            Icons.Default.ContentCopy,
-                                            contentDescription = "Copier",
+                                            painter = painterResource(KeylineIcons.Copy), contentDescription = "Copier",
                                             tint = MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(16.dp)
                                         )
@@ -2026,7 +2095,7 @@ fun TontineDetailScreen(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Icon(Icons.Default.Contacts, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(painter = painterResource(KeylineIcons.Contacts), contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Sélectionner un contact", fontWeight = FontWeight.SemiBold)
                             }
@@ -2081,7 +2150,7 @@ fun TontineDetailScreen(
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
-                        Text("Partager le lien", fontWeight = FontWeight.Bold)
+                        Text("Envoyer l'invitation", fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Button(
@@ -2242,8 +2311,7 @@ fun TontineDetailScreen(
             onDismissRequest = { showAddSlotDialog = false },
             icon = {
                 Icon(
-                    Icons.Default.Badge,
-                    contentDescription = null,
+                    painter = painterResource(KeylineIcons.IdCard), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
                 )
@@ -2335,7 +2403,7 @@ fun TontineDetailScreen(
                     if (pickTarget == "start") turnStart = formatted else turnEnd = formatted
                 },
                 onDismiss = { pickTarget = null },
-                title = if (pickTarget == "start") "Début du tour" else "Échéance du tour"
+                title = if (pickTarget == "start") "Début du tour" else "Date limite de paiement"
             )
         }
 
@@ -2343,11 +2411,11 @@ fun TontineDetailScreen(
             onDismissRequest = { showTriggerTurnDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             icon = {
-                Icon(Icons.Default.Bolt, contentDescription = null, tint = AmberGold, modifier = Modifier.size(30.dp))
+                Icon(painter = painterResource(KeylineIcons.Bolt), contentDescription = null, tint = AmberGold, modifier = Modifier.size(30.dp))
             },
             title = {
                 Text(
-                    text = if (tontine.isEffectivelyPending) "Déclencher le Tour #1" else "Déclencher le prochain tour",
+                    text = if (tontine.isEffectivelyPending) "Lancer le tour #1" else "Passer au tour suivant",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
@@ -2356,9 +2424,9 @@ fun TontineDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = if (tontine.isEffectivelyPending) {
-                            "La tontine sera lancée immédiatement et placera $previewReceiver en exergue."
+                            "La tontine démarre immédiatement avec $previewReceiver comme bénéficiaire."
                         } else {
-                            "Le tour actif sera clôturé et le système placera automatiquement $previewReceiver en exergue avec notification à tous les membres."
+                            "Le tour en cours sera clôturé. $previewReceiver devient le prochain bénéficiaire et tous les membres seront prévenus."
                         },
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2368,20 +2436,31 @@ fun TontineDetailScreen(
                         color = AmberGold.copy(alpha = 0.14f),
                         border = androidx.compose.foundation.BorderStroke(1.dp, AmberGold)
                     ) {
-                        Text(
-                            text = "🌟 Bénéficiaire en exergue : $previewReceiver",
-                            color = AmberGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth().padding(10.dp)
-                        )
+                        ) {
+                            Icon(
+                                painter = painterResource(KeylineIcons.StarFill),
+                                contentDescription = null,
+                                tint = AmberGold,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Bénéficiaire : $previewReceiver",
+                                color = AmberGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = { pickTarget = "start" },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(painter = painterResource(KeylineIcons.Calendar), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Début : $turnStart", fontWeight = FontWeight.SemiBold)
                     }
@@ -2390,9 +2469,9 @@ fun TontineDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(painter = painterResource(KeylineIcons.CalendarClock), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Échéance : $turnEnd", fontWeight = FontWeight.SemiBold)
+                        Text("Date limite : $turnEnd", fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
@@ -2405,7 +2484,7 @@ fun TontineDetailScreen(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.testTag("confirm_trigger_turn_button")
                 ) {
-                    Text("Déclencher & Notifier", fontWeight = FontWeight.Bold)
+                    Text(if (tontine.isEffectivelyPending) "Lancer & prévenir" else "Passer & prévenir", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -2436,7 +2515,7 @@ fun TontineDetailScreen(
             onDismissRequest = { showModifyPeriodDialog = false },
             containerColor = MaterialTheme.colorScheme.surface,
             icon = {
-                Icon(Icons.Default.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                Icon(painter = painterResource(KeylineIcons.CalendarClock), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
             },
             title = {
                 Text("Modifier la période de cotisation", fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -2453,7 +2532,7 @@ fun TontineDetailScreen(
                         modifier = Modifier.fillMaxWidth().testTag("period_start_picker_button"),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(painter = painterResource(KeylineIcons.CalendarDays), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Date de début : $periodStart", fontWeight = FontWeight.SemiBold)
                     }
@@ -2462,7 +2541,7 @@ fun TontineDetailScreen(
                         modifier = Modifier.fillMaxWidth().testTag("period_end_picker_button"),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(painter = painterResource(KeylineIcons.CalendarClock), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Date de fin : $periodEnd", fontWeight = FontWeight.SemiBold)
                     }

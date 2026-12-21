@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,10 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +29,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.StatusValidatedGreen
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -58,7 +55,7 @@ private data class OnboardingSlideData(
     val title: String,
     val subtitle: String,
     val description: String,
-    val icon: ImageVector,
+    val icon: Int,
     val badge: String
 )
 
@@ -113,25 +110,25 @@ private fun WelcomeSlidesView(
     val slides = remember {
         listOf(
             OnboardingSlideData(
-                title = "Bienvenue sur TontinePay",
-                subtitle = "Épargne Collective Sécurisée",
-                description = "Digitalisez vos tontines d'épargne rotative entre amis, collègues ou en famille. Gestion claire, transparente et sans litiges.",
-                icon = Icons.Default.Savings,
-                badge = "Épargne & Tontine"
+                title = "Votre tontine, en toute clarté",
+                subtitle = "Épargne collective simple et transparente",
+                description = "Organisez vos tontines entre proches, collègues ou en famille. Chacun voit les paiements et son tour en temps réel.",
+                icon = KeylineIcons.PiggyBank,
+                badge = "Épargne collective"
             ),
             OnboardingSlideData(
-                title = "Vérification Intelligente par IA",
-                subtitle = "Contrôle Automatisé des Reçus",
-                description = "Scannez instantanément vos reçus de transfert Orange Money, MTN MoMo, Wave ou Moov. L'IA Gemini extrait et certifie les montants sans doublons.",
-                icon = Icons.Default.ReceiptLong,
-                badge = "IA Gemini Vision"
+                title = "Reçus vérifiés en un instant",
+                subtitle = "Orange Money, MTN MoMo, Wave & espèces",
+                description = "Déposez votre capture de transfert : le montant et la référence sont lus automatiquement pour éviter tout doublon.",
+                icon = KeylineIcons.Receipt,
+                badge = "Paiements fiables"
             ),
             OnboardingSlideData(
-                title = "Distribution & Transparence",
-                subtitle = "Versement Ponctuel de la Cagnotte",
-                description = "Suivez la matrice en temps réel, respectez l'ordre de passage convenu et recevez des notifications dès qu'arrive votre tour d'encaisser.",
-                icon = Icons.Default.Groups,
-                badge = "Tour de rôle garanti"
+                title = "Chaque tour, sans oubli",
+                subtitle = "Rappels doux et calendrier clair",
+                description = "Suivez la cagnotte en direct, recevez un rappel avant l'échéance et soyez alerté dès que c'est votre tour de recevoir.",
+                icon = KeylineIcons.Users,
+                badge = "Tour garanti"
             )
         )
     }
@@ -198,7 +195,7 @@ private fun WelcomeSlidesView(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = slide.icon,
+                            painter = painterResource(slide.icon),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(60.dp)
@@ -311,7 +308,7 @@ private fun WelcomeSlidesView(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    painter = painterResource(KeylineIcons.ArrowRight),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -376,7 +373,7 @@ private fun AuthChoiceView(
                 modifier = Modifier.testTag("auth_back_to_slides")
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    painter = painterResource(KeylineIcons.ArrowLeft),
                     contentDescription = "Retour aux explications",
                     tint = MaterialTheme.colorScheme.onBackground
                 )
@@ -433,8 +430,7 @@ private fun AuthChoiceView(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Default.QrCodeScanner,
-                        contentDescription = null,
+                        painter = painterResource(KeylineIcons.ScanQrCode), contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
@@ -454,8 +450,7 @@ private fun AuthChoiceView(
                     )
                 }
                 Icon(
-                    Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
+                    painter = painterResource(KeylineIcons.ArrowRight), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -517,7 +512,7 @@ private fun AuthChoiceView(
                 },
                 label = { Text("Numéro Mobile Money") },
                 placeholder = { Text("Ex: +237 690 00 00 00") },
-                leadingIcon = { Icon(Icons.Default.PhoneIphone, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(KeylineIcons.Smartphone), contentDescription = null) },
                 isError = isLoginPhoneError,
                 supportingText = {
                     if (isLoginPhoneError) {
@@ -544,11 +539,11 @@ private fun AuthChoiceView(
                     loginError = null
                 },
                 label = { Text("Mot de passe") },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(KeylineIcons.Lock), contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { loginPasswordVisible = !loginPasswordVisible }) {
                         Icon(
-                            imageVector = if (loginPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            painter = painterResource(if (loginPasswordVisible) KeylineIcons.EyeOff else KeylineIcons.Eye),
                             contentDescription = null
                         )
                     }
@@ -607,7 +602,7 @@ private fun AuthChoiceView(
                     .testTag("login_submit_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painter = painterResource(KeylineIcons.LogIn), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Se connecter", fontWeight = FontWeight.Bold)
             }
@@ -636,8 +631,7 @@ private fun AuthChoiceView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = null,
+                            painter = painterResource(KeylineIcons.CircleCheck), contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp)
                         )
@@ -667,7 +661,7 @@ private fun AuthChoiceView(
                 },
                 label = { Text("Nom complet") },
                 placeholder = { Text("Ex: Amadou Diallo") },
-                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(KeylineIcons.User), contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -693,19 +687,17 @@ private fun AuthChoiceView(
                 },
                 label = { Text("Numéro Mobile Money") },
                 placeholder = { Text("Ex: +237 690 00 00 00") },
-                leadingIcon = { Icon(Icons.Default.PhoneIphone, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(KeylineIcons.Smartphone), contentDescription = null) },
                 trailingIcon = {
                     if (isRegPhoneValid && !isPhoneAlreadyInDb) {
                         Icon(
-                            Icons.Default.CheckCircle,
-                            contentDescription = "Numéro valide",
+                            painter = painterResource(KeylineIcons.CircleCheck), contentDescription = "Numéro valide",
                             tint = StatusValidatedGreen,
                             modifier = Modifier.size(20.dp)
                         )
                     } else if (isRegPhoneError) {
                         Icon(
-                            Icons.Default.Error,
-                            contentDescription = "Erreur numéro",
+                            painter = painterResource(KeylineIcons.CircleAlert), contentDescription = "Erreur numéro",
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )
@@ -746,7 +738,7 @@ private fun AuthChoiceView(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(KeylineIcons.TriangleAlert), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Ce numéro possède déjà un compte", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
                         }
@@ -786,11 +778,11 @@ private fun AuthChoiceView(
                     registerError = null
                 },
                 label = { Text("Mot de passe") },
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(KeylineIcons.Lock), contentDescription = null) },
                 trailingIcon = {
                     IconButton(onClick = { registerPasswordVisible = !registerPasswordVisible }) {
                         Icon(
-                            imageVector = if (registerPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            painter = painterResource(if (registerPasswordVisible) KeylineIcons.EyeOff else KeylineIcons.Eye),
                             contentDescription = null
                         )
                     }
@@ -823,7 +815,7 @@ private fun AuthChoiceView(
                     registerError = null
                 },
                 label = { Text("Confirmer le mot de passe") },
-                leadingIcon = { Icon(Icons.Default.LockReset, contentDescription = null) },
+                leadingIcon = { Icon(painter = painterResource(KeylineIcons.KeyRound), contentDescription = null) },
                 isError = isRegPassMismatch,
                 supportingText = {
                     if (isRegPassMismatch) {
@@ -931,7 +923,7 @@ private fun AuthChoiceView(
                     .testTag("register_submit_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
-                Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(painter = painterResource(KeylineIcons.UserPlus), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = if (pendingInviteCode != null) "Créer et rejoindre le groupe" else "Créer mon compte",
@@ -960,8 +952,7 @@ private fun AuthChoiceView(
             containerColor = MaterialTheme.colorScheme.surface,
             icon = {
                 Icon(
-                    Icons.Default.QrCodeScanner,
-                    contentDescription = null,
+                    painter = painterResource(KeylineIcons.ScanQrCode), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
                 )
@@ -1038,8 +1029,7 @@ private fun AuthChoiceView(
             containerColor = MaterialTheme.colorScheme.surface,
             icon = {
                 Icon(
-                    Icons.Default.LockReset,
-                    contentDescription = null,
+                    painter = painterResource(KeylineIcons.KeyRound), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
                 )
@@ -1158,8 +1148,7 @@ fun TermsAndConditionsDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                Icons.Default.Gavel,
-                contentDescription = null,
+                painter = painterResource(KeylineIcons.Gavel), contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(28.dp)
             )
@@ -1305,8 +1294,7 @@ fun ImageCropDialog(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Default.Crop,
-                            contentDescription = null,
+                            painter = painterResource(KeylineIcons.Crop), contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1318,7 +1306,7 @@ fun ImageCropDialog(
                         )
                     }
                     IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Fermer")
+                        Icon(painter = painterResource(KeylineIcons.X), contentDescription = "Fermer")
                     }
                 }
 
@@ -1366,8 +1354,7 @@ fun ImageCropDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        Icons.Default.ZoomOut,
-                        contentDescription = "Zoom arrière",
+                        painter = painterResource(KeylineIcons.SearchMinus), contentDescription = "Zoom arrière",
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1380,8 +1367,7 @@ fun ImageCropDialog(
                             .padding(horizontal = 8.dp)
                     )
                     Icon(
-                        Icons.Default.ZoomIn,
-                        contentDescription = "Zoom avant",
+                        painter = painterResource(KeylineIcons.SearchPlus), contentDescription = "Zoom avant",
                         modifier = Modifier.size(20.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )

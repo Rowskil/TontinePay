@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,9 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -48,13 +47,13 @@ fun ReceiverValidationScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Validation Receveur",
+                            text = "Confirmer les paiements",
                             color = MaterialTheme.colorScheme.onBackground,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Receveur : ${currentUser.fullName} (${currentUser.phoneNumber})",
+                            text = "${currentUser.fullName} · ${currentUser.phoneNumber}",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp
                         )
@@ -65,7 +64,7 @@ fun ReceiverValidationScreen(
                         onClick = onBack,
                         modifier = Modifier.testTag("receiver_back_button")
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = MaterialTheme.colorScheme.onBackground)
+                        Icon(painter = painterResource(KeylineIcons.ArrowLeft), contentDescription = "Retour", tint = MaterialTheme.colorScheme.onBackground)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
@@ -101,8 +100,7 @@ fun ReceiverValidationScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                Icons.Default.VerifiedUser,
-                                contentDescription = null,
+                                painter = painterResource(KeylineIcons.ShieldCheck), contentDescription = null,
                                 tint = DarkBg,
                                 modifier = Modifier.size(24.dp)
                             )
@@ -110,13 +108,13 @@ fun ReceiverValidationScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Contrôle de Réception Effective",
+                                text = "Vérifiez votre solde avant de confirmer",
                                 color = Color.White,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Vérifiez sur votre application Mobile Money que le solde a bien augmenté avant de valider.",
+                                text = "Assurez-vous que l'argent est bien arrivé sur votre compte Mobile Money.",
                                 color = AmberGoldOnContainer,
                                 fontSize = 12.sp
                             )
@@ -135,20 +133,19 @@ fun ReceiverValidationScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                Icons.Default.DoneAll,
-                                contentDescription = null,
+                                painter = painterResource(KeylineIcons.DoubleCheck), contentDescription = null,
                                 tint = StatusValidatedGreen,
                                 modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Toutes les cotisations sont à jour !",
+                                text = "Tout est à jour",
                                 color = MaterialTheme.colorScheme.onBackground,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Aucune cotisation en attente de validation pour ce tour.",
+                                text = "Aucun paiement en attente de confirmation pour ce tour.",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 12.sp
                             )
@@ -266,8 +263,8 @@ fun ReceiverValidationScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("OCR Gemini :", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                                    Text("Extrait avec succès ✓", color = StatusValidatedGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Lecture du reçu :", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                    Text("Vérifié", color = StatusValidatedGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -287,9 +284,9 @@ fun ReceiverValidationScreen(
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusUnpaidRed),
                                     border = androidx.compose.foundation.BorderStroke(1.dp, StatusUnpaidRed.copy(alpha = 0.6f))
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.X), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Contester", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Signaler", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
 
                                 Button(
@@ -303,9 +300,9 @@ fun ReceiverValidationScreen(
                                         contentColor = MaterialTheme.colorScheme.onPrimary
                                     )
                                 ) {
-                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Check), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Valider le paiement", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Confirmer reçu", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }

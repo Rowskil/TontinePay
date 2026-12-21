@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,9 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.FormatUtils
 import com.example.model.AppNotification
 import com.example.model.NotificationType
 import com.example.ui.theme.*
@@ -63,8 +63,7 @@ fun NotificationCenterScreen(
                         modifier = Modifier.testTag("notifications_back_button")
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Retour",
+                            painter = painterResource(KeylineIcons.ArrowLeft), contentDescription = "Retour",
                             tint = MaterialTheme.colorScheme.onBackground
                         )
                     }
@@ -73,7 +72,7 @@ fun NotificationCenterScreen(
                     if (notifications.any { !it.isRead }) {
                         TextButton(onClick = onMarkAllAsRead) {
                             Text(
-                                "Tout marquer comme lu",
+                                "Tout lire",
                                 color = MaterialTheme.colorScheme.primary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -134,14 +133,13 @@ fun NotificationCenterScreen(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                Icons.Default.NotificationsNone,
-                                contentDescription = null,
+                                painter = painterResource(KeylineIcons.BellOff), contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(48.dp)
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Aucune notification pour le moment",
+                                text = "Vous êtes à jour — aucune notification.",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -153,27 +151,27 @@ fun NotificationCenterScreen(
                 items(filteredList, key = { it.id }) { notif ->
                     val (icon, iconColor, bgIconColor) = when (notif.type) {
                         NotificationType.VALIDATION -> Triple(
-                            Icons.Default.CheckCircle,
+                            KeylineIcons.CircleCheck,
                             StatusValidatedGreen,
                             StatusValidatedGreen.copy(alpha = 0.15f)
                         )
                         NotificationType.DEADLINE -> Triple(
-                            Icons.Default.AccessTime,
+                            KeylineIcons.Clock,
                             StatusUnpaidRed,
                             StatusUnpaidRed.copy(alpha = 0.15f)
                         )
                         NotificationType.PAYOUT_TURN -> Triple(
-                            Icons.Default.Star,
+                            KeylineIcons.StarFill,
                             AmberGold,
                             AmberGold.copy(alpha = 0.15f)
                         )
                         NotificationType.INVITATION -> Triple(
-                            Icons.Default.GroupAdd,
+                            KeylineIcons.UsersPlus,
                             WaveCyan,
                             WaveCyan.copy(alpha = 0.15f)
                         )
                         NotificationType.SYSTEM -> Triple(
-                            Icons.Default.Info,
+                            KeylineIcons.Info,
                             MaterialTheme.colorScheme.primary,
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                         )
@@ -205,7 +203,7 @@ fun NotificationCenterScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = icon,
+                                    painter = painterResource(icon),
                                     contentDescription = null,
                                     tint = iconColor,
                                     modifier = Modifier.size(20.dp)
@@ -221,12 +219,14 @@ fun NotificationCenterScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = notif.title,
+                                        text = FormatUtils.polishLegacyMessage(notif.title),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 14.sp,
-                                        fontWeight = if (notif.isRead) FontWeight.SemiBold else FontWeight.Bold
+                                        fontWeight = if (notif.isRead) FontWeight.SemiBold else FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
                                     )
                                     if (!notif.isRead) {
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Box(
                                             modifier = Modifier
                                                 .size(8.dp)
@@ -239,7 +239,7 @@ fun NotificationCenterScreen(
                                 Spacer(modifier = Modifier.height(4.dp))
 
                                 Text(
-                                    text = notif.message,
+                                    text = FormatUtils.polishLegacyMessage(notif.message),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp
                                 )

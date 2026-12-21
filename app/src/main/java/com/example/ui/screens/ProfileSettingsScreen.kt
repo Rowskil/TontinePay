@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,9 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,8 +52,8 @@ fun ProfileSettingsScreen(
     displayMode: DisplayMode = DisplayMode.SYSTEM,
     isDarkMode: Boolean = false,
     accentTheme: AccentTheme = AccentTheme.EMERALD,
-    currentAppVersion: String = "v1.7.1",
-    latestServerVersion: String = "v1.7.1",
+    currentAppVersion: String = "v${com.example.BuildConfig.VERSION_NAME}",
+    latestServerVersion: String = "v${com.example.BuildConfig.VERSION_NAME}",
     serverReleaseNotes: String = "",
     updateStatusMessage: String? = null,
     isCheckingUpdate: Boolean = false,
@@ -147,8 +146,7 @@ fun ProfileSettingsScreen(
                             modifier = Modifier.testTag("profile_back_button")
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Retour",
+                                painter = painterResource(KeylineIcons.ArrowLeft), contentDescription = "Retour",
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -239,8 +237,7 @@ fun ProfileSettingsScreen(
                                     .testTag("profile_camera_button")
                             ) {
                                 Icon(
-                                    Icons.Default.CameraAlt,
-                                    contentDescription = "Changer la photo",
+                                    painter = painterResource(KeylineIcons.Camera), contentDescription = "Changer la photo",
                                     tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -264,7 +261,7 @@ fun ProfileSettingsScreen(
                                 },
                                 modifier = Modifier.testTag("change_photo_button")
                             ) {
-                                Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(painter = painterResource(KeylineIcons.Camera), contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     if (avatarUriString.isNotBlank()) "Changer la photo" else "Ajouter une photo",
@@ -284,7 +281,7 @@ fun ProfileSettingsScreen(
                                     ),
                                     modifier = Modifier.testTag("delete_photo_button")
                                 ) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Bin), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         "Supprimer la photo",
@@ -303,7 +300,7 @@ fun ProfileSettingsScreen(
                             onValueChange = { fullName = it },
                             label = { Text("Nom complet") },
                             leadingIcon = {
-                                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(painter = painterResource(KeylineIcons.User), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
@@ -321,18 +318,17 @@ fun ProfileSettingsScreen(
                             label = { Text("Numéro Mobile Money") },
                             supportingText = {
                                 Text(
-                                    "Numéro pour l'envoi et la réception de vos cotisations tontine",
+                                    "Utilisé pour vos envois et réceptions de cagnottes.",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             },
                             leadingIcon = {
-                                Icon(Icons.Default.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(painter = painterResource(KeylineIcons.Phone), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             },
                             trailingIcon = {
                                 Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "Numéro modifiable",
+                                    painter = painterResource(KeylineIcons.SquarePen), contentDescription = "Numéro modifiable",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -383,10 +379,10 @@ fun ProfileSettingsScreen(
                                 .height(48.dp)
                                 .testTag("profile_save_changes_button")
                         ) {
-                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(KeylineIcons.Save), contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Enregistrer les modifications",
+                                text = "Enregistrer",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
@@ -403,9 +399,9 @@ fun ProfileSettingsScreen(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = StatusValidatedGreen, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.CircleCheck), contentDescription = null, tint = StatusValidatedGreen, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Modifications enregistrées avec succès !", color = StatusValidatedGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Profil mis à jour.", color = StatusValidatedGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -425,10 +421,10 @@ fun ProfileSettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(painter = painterResource(KeylineIcons.Bell), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Préférences de Notifications",
+                                text = "Notifications",
                                 color = MaterialTheme.colorScheme.onSurface,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold
@@ -438,8 +434,8 @@ fun ProfileSettingsScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         PrefToggleRow(
-                            title = "Nouvelles invitations",
-                            subtitle = "Alertes quand vous êtes invité(e) dans une tontine",
+                            title = "Invitations",
+                            subtitle = "Quand un groupe vous invite à le rejoindre",
                             checked = notifyInvitations,
                             onCheckedChange = { notifyInvitations = it }
                         )
@@ -450,8 +446,8 @@ fun ProfileSettingsScreen(
                         )
 
                         PrefToggleRow(
-                            title = "Rappels d'échéances",
-                            subtitle = "Rappels avant la date limite du cycle",
+                            title = "Rappels de paiement",
+                            subtitle = "Avant la date limite de chaque tour",
                             checked = notifyDeadlines,
                             onCheckedChange = { notifyDeadlines = it }
                         )
@@ -462,8 +458,8 @@ fun ProfileSettingsScreen(
                         )
 
                         PrefToggleRow(
-                            title = "Validations de paiement",
-                            subtitle = "Confirmation dès que le receveur valide votre reçu",
+                            title = "Paiements confirmés",
+                            subtitle = "Dès que le bénéficiaire valide votre part",
                             checked = notifyValidations,
                             onCheckedChange = { notifyValidations = it }
                         )
@@ -474,8 +470,8 @@ fun ProfileSettingsScreen(
                         )
 
                         PrefToggleRow(
-                            title = "Mon tour d'encaissement (Payout)",
-                            subtitle = "Alerte prioritaire lorsque la cagnotte vous revient",
+                            title = "Mon tour de cagnotte",
+                            subtitle = "Alerte prioritaire quand c'est à vous de recevoir",
                             checked = notifyPayoutTurn,
                             onCheckedChange = { notifyPayoutTurn = it }
                         )
@@ -495,7 +491,7 @@ fun ProfileSettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(painter = painterResource(KeylineIcons.Palette), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Apparence",
@@ -508,7 +504,7 @@ fun ProfileSettingsScreen(
                         Spacer(modifier = Modifier.height(14.dp))
 
                         Text(
-                            text = "Mode d'affichage :",
+                            text = "Thème",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -541,13 +537,13 @@ fun ProfileSettingsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         val icon = when (mode) {
-                                            DisplayMode.SYSTEM -> Icons.Default.BrightnessAuto
-                                            DisplayMode.LIGHT -> Icons.Default.LightMode
-                                            DisplayMode.DARK -> Icons.Default.DarkMode
+                                            DisplayMode.SYSTEM -> KeylineIcons.SunMoon
+                                            DisplayMode.LIGHT -> KeylineIcons.Sun
+                                            DisplayMode.DARK -> KeylineIcons.Moon
                                         }
 
                                         Icon(
-                                            imageVector = icon,
+                                            painter = painterResource(icon),
                                             contentDescription = null,
                                             tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(20.dp)
@@ -585,7 +581,7 @@ fun ProfileSettingsScreen(
 
                         // Accent Color Selector
                         Text(
-                            text = "Couleur d'accentuation :",
+                            text = "Couleur",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -620,8 +616,7 @@ fun ProfileSettingsScreen(
                                     ) {
                                         if (isSelected) {
                                             Icon(
-                                                Icons.Default.Check,
-                                                contentDescription = null,
+                                                painter = painterResource(KeylineIcons.Check), contentDescription = null,
                                                 tint = Color.White,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -629,8 +624,10 @@ fun ProfileSettingsScreen(
                                     }
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = accent.labelFr.take(7),
+                                        text = accent.labelFr,
                                         fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
@@ -668,8 +665,7 @@ fun ProfileSettingsScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    Icons.Default.CloudDownload,
-                                    contentDescription = null,
+                                    painter = painterResource(KeylineIcons.CloudDownload), contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -677,13 +673,13 @@ fun ProfileSettingsScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Mises à jour de l'application",
+                                    text = "Mises à jour",
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Version installée : $currentAppVersion",
+                                    text = "Version ${currentAppVersion.removePrefix("v")}",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 12.sp
                                 )
@@ -707,11 +703,11 @@ fun ProfileSettingsScreen(
                                     shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
-                                        text = "À jour ✓",
+                                        text = "À jour",
                                         color = StatusValidatedGreen,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -761,7 +757,7 @@ fun ProfileSettingsScreen(
                                         .fillMaxWidth()
                                         .testTag("install_downloaded_apk_button")
                                 ) {
-                                    Icon(Icons.Default.DownloadDone, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.FileCheck), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Installer l'APK ($latestServerVersion)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
@@ -773,7 +769,7 @@ fun ProfileSettingsScreen(
                                         .fillMaxWidth()
                                         .testTag("download_update_external_button")
                                 ) {
-                                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Globe), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Télécharger via navigateur", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
@@ -787,7 +783,7 @@ fun ProfileSettingsScreen(
                                         .fillMaxWidth()
                                         .testTag("download_update_inapp_button")
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Download), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Télécharger & installer ($latestServerVersion)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
@@ -799,7 +795,7 @@ fun ProfileSettingsScreen(
                                         .fillMaxWidth()
                                         .testTag("download_update_external_button")
                                 ) {
-                                    Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.Globe), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Télécharger via navigateur (Externe)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
@@ -840,9 +836,9 @@ fun ProfileSettingsScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Vérification en cours...", fontSize = 12.sp)
                                 } else {
-                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(painter = painterResource(KeylineIcons.RefreshCw), contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Vérifier les mises à jour", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Rechercher une mise à jour", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -869,13 +865,12 @@ fun ProfileSettingsScreen(
                     )
                 ) {
                     Icon(
-                        Icons.Default.Logout,
-                        contentDescription = null,
+                        painter = painterResource(KeylineIcons.LogOut), contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Déconnexion",
+                        text = "Se déconnecter",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -900,13 +895,12 @@ fun ProfileSettingsScreen(
                     )
                 ) {
                     Icon(
-                        Icons.Default.DeleteForever,
-                        contentDescription = null,
+                        painter = painterResource(KeylineIcons.BinX), contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Supprimer le compte",
+                        text = "Supprimer mon compte",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -954,15 +948,14 @@ fun ProfileSettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             icon = {
                 Icon(
-                    Icons.Default.Logout,
-                    contentDescription = null,
+                    painter = painterResource(KeylineIcons.LogOut), contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
                 )
             },
             title = {
                 Text(
-                    text = "Déconnexion",
+                    text = "Se déconnecter",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
@@ -1000,15 +993,14 @@ fun ProfileSettingsScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             icon = {
                 Icon(
-                    Icons.Default.WarningAmber,
-                    contentDescription = null,
+                    painter = painterResource(KeylineIcons.TriangleAlert), contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(32.dp)
                 )
             },
             title = {
                 Text(
-                    text = "Supprimer le compte",
+                    text = "Supprimer mon compte",
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = 18.sp

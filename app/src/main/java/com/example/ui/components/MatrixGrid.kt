@@ -1,24 +1,27 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CotisationStatus
 import com.example.model.User
 import com.example.ui.MemberCotisationStatus
+import com.example.ui.icons.KeylineIcons
 import com.example.ui.theme.*
 
 @Composable
@@ -45,15 +48,20 @@ fun MatrixGrid(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Matrice des Cotisations",
+                text = "Suivi des cotisations",
                 color = MaterialTheme.colorScheme.onBackground,
                 fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             if (isPendingLaunch) {
                 Surface(
-                    color = AmberGold.copy(alpha = 0.2f),
+                    color = lerp(MaterialTheme.colorScheme.surface, AmberGold, 0.16f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
@@ -61,6 +69,8 @@ fun MatrixGrid(
                         color = AmberGold,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -73,26 +83,26 @@ fun MatrixGrid(
             }
         }
 
-        // Bénéficiaire mis en exergue dans la cotisation (Feedback 3)
+        // Bénéficiaire mis en exergue dans la cotisation
         if (!isPendingLaunch && highlightedBeneficiary != null) {
             Spacer(modifier = Modifier.height(10.dp))
             val receiverName = highlightedBeneficiary.member.getPartDisplayName(allMembers)
             val isSelfReceiver = highlightedBeneficiary.member.userId == currentUser.id
+            val highlightedBg = lerp(MaterialTheme.colorScheme.surface, AmberGold, 0.12f)
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("highlighted_beneficiary_card"),
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = AmberGold.copy(alpha = 0.14f)
-                ),
-                border = androidx.compose.foundation.BorderStroke(1.5.dp, AmberGold)
+                colors = CardDefaults.cardColors(containerColor = highlightedBg),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = BorderStroke(1.5.dp, AmberGold)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -105,7 +115,7 @@ fun MatrixGrid(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
                                     .background(AmberGold),
                                 contentAlignment = Alignment.Center
@@ -118,30 +128,48 @@ fun MatrixGrid(
                                 )
                             }
                             Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "🌟 À recevoir ce tour (En exergue)",
-                                    color = AmberGold,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(KeylineIcons.StarFill),
+                                        contentDescription = null,
+                                        tint = AmberGold,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "Bénéficiaire de ce tour",
+                                        color = AmberGold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
                                     text = if (isSelfReceiver) "$receiverName (Vous)" else receiverName,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 15.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Surface(
-                            color = AmberGold.copy(alpha = 0.22f),
+                            color = lerp(highlightedBg, AmberGold, 0.22f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "Rang #${highlightedBeneficiary.member.payoutOrder}",
+                                text = "Tour #${highlightedBeneficiary.member.payoutOrder}",
                                 color = AmberGold,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -149,10 +177,12 @@ fun MatrixGrid(
 
                     if (nextBeneficiary != null) {
                         Text(
-                            text = "⏭️ Prochain à recevoir : ${nextBeneficiary.member.getPartDisplayName(allMembers)} (Rang #${nextBeneficiary.member.payoutOrder})",
+                            text = "Prochain tour : ${nextBeneficiary.member.getPartDisplayName(allMembers)} (#${nextBeneficiary.member.payoutOrder})",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -167,177 +197,195 @@ fun MatrixGrid(
                 val isSelf = item.member.userId == currentUser.id
                 val isCurrentReceiver = item.isCurrentBeneficiary || item.status == CotisationStatus.BENEFICIARY_EXEMPT
 
+                // Use opaque blended colors so Card elevation/border never bleeds gray through translucent fills
+                val cardContainerColor = when {
+                    isCurrentReceiver && !isPendingLaunch -> lerp(MaterialTheme.colorScheme.surface, AmberGold, 0.08f)
+                    isSelf -> lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.primary, 0.05f)
+                    else -> MaterialTheme.colorScheme.surface
+                }
+                val cardBorder = when {
+                    isCurrentReceiver && !isPendingLaunch -> BorderStroke(1.5.dp, AmberGold)
+                    isSelf -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                }
+                val avatarBg = lerp(
+                    cardContainerColor,
+                    when {
+                        isCurrentReceiver && !isPendingLaunch -> AmberGold
+                        item.status == CotisationStatus.VALIDATED -> StatusValidatedGreen
+                        item.status == CotisationStatus.PENDING -> StatusPendingYellow
+                        item.status == CotisationStatus.UNPAID -> StatusUnpaidRed
+                        item.status == CotisationStatus.LATE_UNPAID -> StatusUnpaidRed
+                        else -> AmberGold
+                    },
+                    when {
+                        item.status == CotisationStatus.LATE_UNPAID -> 0.24f
+                        else -> 0.16f
+                    }
+                )
+                val avatarTint = when {
+                    isCurrentReceiver && !isPendingLaunch -> AmberGold
+                    item.status == CotisationStatus.VALIDATED -> StatusValidatedGreen
+                    item.status == CotisationStatus.PENDING -> StatusPendingYellow
+                    item.status == CotisationStatus.UNPAID -> StatusUnpaidRed
+                    item.status == CotisationStatus.LATE_UNPAID -> StatusUnpaidRed
+                    else -> AmberGold
+                }
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("member_matrix_card_${item.member.id}"),
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = when {
-                            isCurrentReceiver && !isPendingLaunch -> AmberGold.copy(alpha = 0.08f)
-                            isSelf -> MaterialTheme.colorScheme.surfaceVariant
-                            else -> MaterialTheme.colorScheme.surface
-                        }
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                    border = when {
-                        isCurrentReceiver && !isPendingLaunch -> androidx.compose.foundation.BorderStroke(1.5.dp, AmberGold)
-                        isSelf -> androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                        else -> null
-                    }
+                    colors = CardDefaults.cardColors(containerColor = cardContainerColor),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    border = cardBorder
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Left: Avatar + Info
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        when {
-                                            isCurrentReceiver && !isPendingLaunch -> AmberGold.copy(alpha = 0.2f)
-                                            item.status == CotisationStatus.VALIDATED -> StatusValidatedGreen.copy(alpha = 0.15f)
-                                            item.status == CotisationStatus.PENDING -> StatusPendingYellow.copy(alpha = 0.15f)
-                                            item.status == CotisationStatus.UNPAID -> StatusUnpaidRed.copy(alpha = 0.15f)
-                                            item.status == CotisationStatus.LATE_UNPAID -> StatusUnpaidRed.copy(alpha = 0.25f)
-                                            else -> AmberGold.copy(alpha = 0.2f)
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
+                            // Left: Avatar + Name & Subtitle/Badges
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text(
-                                    text = item.member.fullName.take(2).uppercase(),
-                                    color = when {
-                                        isCurrentReceiver && !isPendingLaunch -> AmberGold
-                                        item.status == CotisationStatus.VALIDATED -> StatusValidatedGreen
-                                        item.status == CotisationStatus.PENDING -> StatusPendingYellow
-                                        item.status == CotisationStatus.UNPAID -> StatusUnpaidRed
-                                        item.status == CotisationStatus.LATE_UNPAID -> StatusUnpaidRed
-                                        else -> AmberGold
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                            }
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(avatarBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = item.member.fullName.take(2).uppercase(),
+                                        color = avatarTint,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
 
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
                                     Text(
                                         text = item.member.getPartDisplayName(allMembers),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.sp
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    if (isSelf) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                            shape = RoundedCornerShape(4.dp)
-                                        ) {
-                                            Text(
-                                                text = "Moi",
-                                                color = MaterialTheme.colorScheme.primary,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                            )
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = if (item.transaction != null) {
+                                                "${item.transaction.extractedData.provider} • ${item.transaction.extractedData.transactionId.take(10)}..."
+                                            } else {
+                                                "Tour #${item.member.payoutOrder}"
+                                            },
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        if (isSelf) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Moi",
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
-                                    }
-                                    if (isCurrentReceiver && !isPendingLaunch && item.status != CotisationStatus.BENEFICIARY_EXEMPT) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Surface(
-                                            color = AmberGold.copy(alpha = 0.18f),
-                                            shape = RoundedCornerShape(4.dp)
-                                        ) {
-                                            Text(
-                                                text = "🌟 Receveur",
-                                                color = AmberGold,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    } else if (item.isNextBeneficiary && !isPendingLaunch) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Surface(
-                                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                            shape = RoundedCornerShape(4.dp)
-                                        ) {
-                                            Text(
-                                                text = "⏭️ Suivant",
-                                                color = MaterialTheme.colorScheme.primary,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                            )
+
+                                        if (isCurrentReceiver && !isPendingLaunch && item.status != CotisationStatus.BENEFICIARY_EXEMPT) {
+                                            Surface(
+                                                color = AmberGold.copy(alpha = 0.18f),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(KeylineIcons.StarFill),
+                                                        contentDescription = null,
+                                                        tint = AmberGold,
+                                                        modifier = Modifier.size(10.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Bénéficiaire",
+                                                        color = AmberGold,
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
+                                                    )
+                                                }
+                                            }
+                                        } else if (item.isNextBeneficiary && !isPendingLaunch) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Suivant",
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
-
-                                Text(
-                                    text = if (item.transaction != null) {
-                                        "${item.transaction.extractedData.provider} • Réf: ${item.transaction.extractedData.transactionId.take(12)}..."
-                                    } else {
-                                        "Ordre de passage : #${item.member.payoutOrder}"
-                                    },
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 11.sp
-                                )
                             }
-                        }
 
-                        // Right: Status badge or action button
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // Right: Status badge only — zero crowding, zero wrapping!
                             if (isPendingLaunch) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Text(
                                         text = "En attente",
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
                             } else {
                                 StatusBadge(status = item.status)
-
-                                if (isSelf && (item.status == CotisationStatus.UNPAID || item.status == CotisationStatus.LATE_UNPAID)) {
-                                    Button(
-                                        onClick = onUploadProofClick,
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            contentColor = MaterialTheme.colorScheme.onPrimary
-                                        ),
-                                        modifier = Modifier.testTag("upload_my_proof_button")
-                                    ) {
-                                        Icon(
-                                            Icons.Default.FileUpload,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(text = "Payer", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
                             }
                         }
                     }
@@ -350,12 +398,12 @@ fun MatrixGrid(
 @Composable
 private fun StatPill(count: Int, color: Color, label: String) {
     Surface(
-        color = color.copy(alpha = 0.15f),
-        shape = RoundedCornerShape(6.dp)
+        color = lerp(MaterialTheme.colorScheme.surface, color, 0.14f),
+        shape = RoundedCornerShape(8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -368,7 +416,9 @@ private fun StatPill(count: Int, color: Color, label: String) {
                 text = "$count",
                 color = color,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

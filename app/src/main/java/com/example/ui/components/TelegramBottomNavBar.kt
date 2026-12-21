@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -7,12 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,13 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.icons.KeylineIcons
 
 enum class TelegramTab {
     TONTINES,
@@ -69,8 +65,8 @@ fun TelegramBottomNavBar(
                 TelegramNavItem(
                     label = "Tontines",
                     selected = selectedTab == TelegramTab.TONTINES,
-                    selectedIcon = Icons.Filled.AccountBalanceWallet,
-                    unselectedIcon = Icons.Outlined.AccountBalanceWallet,
+                    selectedIconRes = KeylineIcons.WalletFill,
+                    unselectedIconRes = KeylineIcons.Wallet,
                     onClick = {
                         HapticHelper.triggerLightClick(context, haptic)
                         onTabSelected(TelegramTab.TONTINES)
@@ -78,11 +74,11 @@ fun TelegramBottomNavBar(
                     testTag = "nav_tab_tontines"
                 )
 
-                // Tab 2: Créer une tontine (Telegram action center style)
+                // Tab 2: Créer une tontine (center action)
                 TelegramCenterActionItem(
                     label = "Créer",
                     selected = selectedTab == TelegramTab.CREATE,
-                    icon = Icons.Default.Add,
+                    iconRes = KeylineIcons.Plus,
                     onClick = {
                         HapticHelper.triggerLightClick(context, haptic)
                         onTabSelected(TelegramTab.CREATE)
@@ -94,8 +90,8 @@ fun TelegramBottomNavBar(
                 TelegramNavItem(
                     label = "Paramètres",
                     selected = selectedTab == TelegramTab.SETTINGS,
-                    selectedIcon = Icons.Filled.Settings,
-                    unselectedIcon = Icons.Outlined.Settings,
+                    selectedIconRes = KeylineIcons.SettingsFill,
+                    unselectedIconRes = KeylineIcons.Settings,
                     onClick = {
                         HapticHelper.triggerLightClick(context, haptic)
                         onTabSelected(TelegramTab.SETTINGS)
@@ -111,8 +107,8 @@ fun TelegramBottomNavBar(
 private fun TelegramNavItem(
     label: String,
     selected: Boolean,
-    selectedIcon: ImageVector,
-    unselectedIcon: ImageVector,
+    @DrawableRes selectedIconRes: Int,
+    @DrawableRes unselectedIconRes: Int,
     onClick: () -> Unit,
     testTag: String
 ) {
@@ -127,13 +123,14 @@ private fun TelegramNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .scale(scale)
             .testTag(testTag)
     ) {
         Icon(
-            imageVector = if (selected) selectedIcon else unselectedIcon,
+            painter = painterResource(id = if (selected) selectedIconRes else unselectedIconRes),
             contentDescription = label,
             tint = tint,
             modifier = Modifier.size(23.dp)
@@ -152,7 +149,7 @@ private fun TelegramNavItem(
 private fun TelegramCenterActionItem(
     label: String,
     selected: Boolean,
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     onClick: () -> Unit,
     testTag: String
 ) {
@@ -162,6 +159,7 @@ private fun TelegramCenterActionItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 12.dp)
             .testTag(testTag)
@@ -177,7 +175,7 @@ private fun TelegramCenterActionItem(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(id = iconRes),
                 contentDescription = label,
                 tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(22.dp)

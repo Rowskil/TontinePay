@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -10,9 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.FormatUtils
 import com.example.model.TontineFrequency
 import com.example.ui.components.AppDatePickerModal
 import com.example.ui.components.HapticHelper
@@ -116,8 +116,7 @@ fun CreateTontineScreen(
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
                             Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Retour",
+                                painter = painterResource(KeylineIcons.ArrowLeft), contentDescription = "Retour",
                                 tint = MaterialTheme.colorScheme.onBackground
                             )
                         }
@@ -139,7 +138,7 @@ fun CreateTontineScreen(
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Créez votre groupe d'épargne en toute simplicité.",
+                    text = "Lancez votre tontine en quelques secondes.",
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -154,7 +153,7 @@ fun CreateTontineScreen(
                     placeholder = { Text("Ex: Tontine Famille & Amis") },
                     singleLine = true,
                     leadingIcon = {
-                        Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(painter = painterResource(KeylineIcons.Users), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -177,7 +176,7 @@ fun CreateTontineScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         leadingIcon = {
-                            Icon(Icons.Default.Savings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(painter = painterResource(KeylineIcons.PiggyBank), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         },
                         modifier = Modifier
                             .weight(1f)
@@ -228,7 +227,9 @@ fun CreateTontineScreen(
                             ) {
                                 Text(
                                     text = freq.labelFr,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                                 )
@@ -243,11 +244,11 @@ fun CreateTontineScreen(
                 OutlinedTextField(
                     value = membersCountText,
                     onValueChange = { membersCountText = it },
-                    label = { Text("Nombre de membres estimé") },
+                    label = { Text("Nombre de membres prévu") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     leadingIcon = {
-                        Icon(Icons.Default.PeopleOutline, contentDescription = null)
+                        Icon(painter = painterResource(KeylineIcons.Users), contentDescription = null)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -276,7 +277,7 @@ fun CreateTontineScreen(
                             isImmediateStart = true
                             HapticHelper.triggerLightClick(context, haptic)
                         },
-                        label = { Text("Lancement immédiat 🚀", fontSize = 12.sp) },
+                        label = { Text("Démarrer maintenant", fontSize = 12.sp, maxLines = 1) },
                         modifier = Modifier.weight(1f)
                     )
                     FilterChip(
@@ -285,7 +286,7 @@ fun CreateTontineScreen(
                             isImmediateStart = false
                             HapticHelper.triggerLightClick(context, haptic)
                         },
-                        label = { Text("Date planifiée 📅", fontSize = 12.sp) },
+                        label = { Text("Choisir une date", fontSize = 12.sp, maxLines = 1) },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -308,8 +309,7 @@ fun CreateTontineScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                Icons.Default.CalendarMonth,
-                                contentDescription = null,
+                                painter = painterResource(KeylineIcons.CalendarDays), contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -328,7 +328,7 @@ fun CreateTontineScreen(
                                 )
                             }
                             Text(
-                                text = "Modifier",
+                                text = "Changer",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -355,13 +355,13 @@ fun CreateTontineScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Tours automatiques",
+                                    text = "Rotation automatique",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Attribution automatique de l'ordre de passage à chaque cycle.",
+                                    text = if (autoRotation) "L'ordre des bénéficiaires tourne automatiquement après chaque tour." else "L'ordre reste fixe, modifiable à tout moment par le responsable.",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 14.sp
@@ -388,13 +388,13 @@ fun CreateTontineScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Exemption du bénéficiaire",
+                                    text = "Bénéficiaire dispensé",
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (isBeneficiaryExempt) "Le receveur ne cotise pas à son propre tour." else "Tous les membres cotisent obligatoirement.",
+                                    text = if (isBeneficiaryExempt) "Le bénéficiaire ne verse pas sa part à son propre tour." else "Tous les membres cotisent à chaque tour, bénéficiaire inclus.",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     lineHeight = 14.sp
@@ -409,10 +409,10 @@ fun CreateTontineScreen(
                             )
                         }
 
-                        // Optional: Amende de retard toggle
+                        // Optional: Pénalité de retard toggle
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (showAdvancedSettings) "▲ Moins d'options" else "▼ Plus d'options (Amende, description)",
+                            text = if (showAdvancedSettings) "▲ Masquer les options avancées" else "▼ Options avancées (pénalité, objet)",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -429,7 +429,7 @@ fun CreateTontineScreen(
                                 OutlinedTextField(
                                     value = latePenaltyText,
                                     onValueChange = { latePenaltyText = it },
-                                    label = { Text("Amende de retard ($currency)") },
+                                    label = { Text("Pénalité de retard ($currency)") },
                                     placeholder = { Text("0") },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     singleLine = true,
@@ -440,8 +440,8 @@ fun CreateTontineScreen(
                                 OutlinedTextField(
                                     value = description,
                                     onValueChange = { description = it },
-                                    label = { Text("Description (optionnelle)") },
-                                    placeholder = { Text("Ex: Épargne solidaire mensuelle") },
+                                    label = { Text("Objet du groupe (optionnel)") },
+                                    placeholder = { Text("Ex : Épargne entre collègues") },
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp)
@@ -466,21 +466,20 @@ fun CreateTontineScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                Icons.Default.MonetizationOn,
-                                contentDescription = null,
+                                painter = painterResource(KeylineIcons.CircleDollar), contentDescription = null,
                                 tint = StatusValidatedGreen,
                                 modifier = Modifier.size(24.dp)
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = "Cagnotte par tour : ${"%,.0f".format(calculatedPot).replace(',', ' ')} $currency",
+                                    text = "Cagnotte par tour : ${FormatUtils.formatAmount(calculatedPot, currency)}",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     color = StatusValidatedGreen
                                 )
                                 Text(
-                                    text = "$contributingMembers cotisants effectifs • ${frequency.labelFr}",
+                                    text = "$contributingMembers cotisant${if (contributingMembers > 1) "s" else ""} · ${frequency.labelFr}",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -526,10 +525,10 @@ fun CreateTontineScreen(
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
-                    Icon(Icons.Default.AddCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(painter = painterResource(KeylineIcons.CirclePlus), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Créer la tontine",
+                        text = "Créer ma tontine",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
                     )

@@ -20,9 +20,14 @@ import kotlinx.coroutines.tasks.await
 class TontineNotificationSyncJob : JobService() {
 
     private val jobScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var activeJob: Job? = null
+    @Volatile
+    private var isStopped = false
 
     override fun onStartJob(params: JobParameters?): Boolean {
-        jobScope.launch {
+        isStopped = false
+        activeJob?.cancel()
+        activeJob = jobScope.launch {
             try {
                 val context = applicationContext
                 val sessionManager = SessionManager.getInstance(context)
@@ -58,6 +63,8 @@ class TontineNotificationSyncJob : JobService() {
                                 .get()
                                 .await()
                             allDocs.addAll(broadcastSnapshot.documents)
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.w("NotificationSyncJob", "Broadcast fetch ignored", e)
                         }
@@ -237,6 +244,8 @@ class TontineNotificationSyncJob : JobService() {
                                     firestore.collection("notifications").document(rem.uniqueKey).set(notifMap)
                                 }
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.w("NotificationSyncJob", "Scheduled reminder evaluation warning", e)
                         }
@@ -262,23 +271,35 @@ class TontineNotificationSyncJob : JobService() {
                                     }
                                 }
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             Log.w("NotificationSyncJob", "Could not check app_update in background", e)
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("NotificationSyncJob", "Error checking background notifications", e)
             } finally {
-                jobFinished(params, false)
+                if (!isStopped && coroutineContext[Job] === activeJob) {
+                    jobFinished(params, false)
+                }
             }
         }
         return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean {
-        jobScope.cancel()
+        isStopped = true
+        activeJob?.cancel()
         return true
+    }
+
+    override fun onDestroy() {
+        jobScope.cancel()
+        super.onDestroy()
     }
 
     private fun isNewerVersion(serverVer: String, currentVer: String): Boolean {
@@ -291,6 +312,7 @@ class TontineNotificationSyncJob : JobService() {
         fun schedule(context: Context) {
             try {
                 val scheduler = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+                if (scheduler.getPendingJob(JOB_ID) != null) return
                 val component = ComponentName(context, TontineNotificationSyncJob::class.java)
                 val builder = JobInfo.Builder(JOB_ID, component)
                     .setPeriodic(15 * 60 * 1000L) // Every 15 minutes

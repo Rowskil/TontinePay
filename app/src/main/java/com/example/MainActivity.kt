@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.res.painterResource
+import com.example.ui.icons.KeylineIcons
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -15,9 +17,6 @@ import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -129,8 +128,7 @@ class MainActivity : ComponentActivity() {
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
-                                        Icons.Default.WifiOff,
-                                        contentDescription = null,
+                                        painter = painterResource(KeylineIcons.WifiX), contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onErrorContainer,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -628,7 +626,7 @@ class MainActivity : ComponentActivity() {
                                                     onSuccess = {
                                                         Toast.makeText(
                                                             this@MainActivity,
-                                                            "Preuve soumise avec succès au receveur !",
+                                                            "Paiement envoyé ! Le bénéficiaire va le confirmer.",
                                                             Toast.LENGTH_LONG
                                                         ).show()
                                                         currentScreen = AppScreen.TONTINE_DETAIL
@@ -691,7 +689,7 @@ class MainActivity : ComponentActivity() {
                                     onDismissRequest = { viewModel.dismissDownloadConfigModal() },
                                     title = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                            Icon(painter = painterResource(KeylineIcons.CloudDownload), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                             Spacer(modifier = Modifier.width(8.dp))
                                             Text("Mise à jour APK ($targetVer)", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                                         }

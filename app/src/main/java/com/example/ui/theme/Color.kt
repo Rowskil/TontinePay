@@ -3,9 +3,9 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 enum class DisplayMode(val labelFr: String, val description: String) {
-    SYSTEM("Système", "S'adapte automatiquement aux réglages du téléphone"),
-    LIGHT("Clair Épuré", "Fond clair et aéré"),
-    DARK("Sombre", "Interface sombre reposante pour les yeux");
+    SYSTEM("Automatique", "Suit les réglages de votre téléphone"),
+    LIGHT("Clair", "Lumineux et épuré"),
+    DARK("Sombre", "Confortable la nuit");
 
     companion object {
         val AUTO = SYSTEM
@@ -19,9 +19,9 @@ enum class DisplayMode(val labelFr: String, val description: String) {
 enum class AccentTheme(val labelFr: String, val primary: Color, val container: Color) {
     NEUTRAL("Neutre", Color(0xFF475569), Color(0xFFE2E8F0)),
     EMERALD("Émeraude", Color(0xFF10B981), Color(0xFFD1FAE5)),
-    AMBER("Or d'Afrique", Color(0xFFF59E0B), Color(0xFFFEF3C7)),
-    WAVE("Wave Cyan", Color(0xFF06B6D4), Color(0xFFCFFAFE)),
-    INDIGO("Indigo Royal", Color(0xFF6366F1), Color(0xFFE0E7FF)),
+    AMBER("Or", Color(0xFFF59E0B), Color(0xFFFEF3C7)),
+    WAVE("Cyan", Color(0xFF06B6D4), Color(0xFFCFFAFE)),
+    INDIGO("Indigo", Color(0xFF6366F1), Color(0xFFE0E7FF)),
     CORAL("Corail", Color(0xFFF43F5E), Color(0xFFFFE4E6))
 }
 
